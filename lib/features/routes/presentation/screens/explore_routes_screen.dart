@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/map/location_service.dart';
-import '../../../../core/map/map_config.dart';
 import '../../../../core/map/map_controller_service.dart';
 import '../../../../core/map/map_view.dart';
 import '../../../../core/map/models/app_map_marker.dart';
@@ -11,7 +10,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_buttons.dart';
 import '../../../../core/widgets/app_states.dart';
-import '../../../../core/widgets/demo_data_badge.dart';
 import '../../../history/domain/journey_history_service.dart';
 import '../../data/azure_route_repository.dart';
 import '../../data/models/api_models.dart';
@@ -113,11 +111,14 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
         _isLoading = false;
       });
 
+      // Solo mostrar aviso demo si las rutas devueltas provienen del repositorio
+      // de demostración (isDemo == true). En la app principal esto no debe ocurrir.
       if (routes.any((route) => route.isDemo)) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             behavior: SnackBarBehavior.floating,
-            content: Text(MapConfig.demoNotice),
+            content:
+                Text('Sin conexión con la API. Mostrando datos de ejemplo.'),
           ),
         );
       }
@@ -133,11 +134,12 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
       }
 
       _fitSelectedRoute(padding: const EdgeInsets.fromLTRB(48, 280, 48, 220));
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _errorMessage = 'No pudimos cargar las rutas. Revisa tu conexión.';
+        _errorMessage =
+            'No pudimos cargar las rutas. Verifica tu conexión e inténtalo de nuevo.';
         _routes = const [];
         _selectedRoute = null;
       });
@@ -391,9 +393,6 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
                   'Explorar rutas',
                   style: AppTypography.titleMedium,
                 ),
-              ),
-              DemoDataBadge(
-                tooltip: MapConfig.demoNotice,
               ),
             ],
           ),

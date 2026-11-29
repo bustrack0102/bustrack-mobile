@@ -3,16 +3,14 @@ import '../domain/models/route_stop.dart';
 import '../domain/models/transport_route.dart';
 import '../domain/repositories/route_repository.dart';
 import 'azure_catalog_remote_data_source.dart';
-import 'demo_route_repository.dart';
 import 'models/api_models.dart';
 
 /// Repositorio de Rutas conectado a la API de Azure Backend.
 ///
-/// Si la API no está disponible, recurre al repositorio demo (los datos
-/// devueltos van marcados con `isDemo = true` para que la UI los distinga).
+/// En caso de error de red o de API, propaga la excepción para que la UI
+/// la maneje con un estado de error apropiado. No recurre a datos simulados.
 class AzureRouteRepository implements RouteRepository {
   final AzureCatalogRemoteDataSource _remoteDataSource;
-  final DemoRouteRepository _demoRepository;
 
   /// Caché en memoria del catálogo de rutas (5 minutos) para evitar
   /// re-descargar el catálogo completo en cada detalle.
@@ -22,9 +20,7 @@ class AzureRouteRepository implements RouteRepository {
 
   AzureRouteRepository({
     AzureCatalogRemoteDataSource? remoteDataSource,
-    DemoRouteRepository? demoRepository,
-  })  : _remoteDataSource = remoteDataSource ?? AzureCatalogRemoteDataSource(),
-        _demoRepository = demoRepository ?? const DemoRouteRepository();
+  }) : _remoteDataSource = remoteDataSource ?? AzureCatalogRemoteDataSource();
 
   Future<List<RutaApiModel>> _getRutasCached({String? empresaId, String? q}) {
     // Solo se cachea el catálogo completo (sin filtros), que es el que se
@@ -62,60 +58,47 @@ class AzureRouteRepository implements RouteRepository {
     String query = '',
     TransportMode? mode,
   }) async {
-    try {
-      // Una lista vacía de la API es un resultado válido, no un error:
-      // solo se recurre a los datos demo cuando la llamada falla.
-      final apiRutas = await _getRutasCached(q: query);
-      return apiRutas.map((r) => mapRutaApiToDomain(r)).toList();
-    } catch (_) {
-      // Sin conexión o error de API: se cae al repositorio demo marcado.
-    }
-    return _demoRepository.getRoutes(query: query, mode: mode);
+    // Propaga la excepción si la API falla: la UI mostrará el estado de error.
+    // Una lista vacía de la API es un resultado válido (no un error).
+    final apiRutas = await _getRutasCached(q: query);
+    return apiRutas.map((r) => mapRutaApiToDomain(r)).toList();
   }
 
   @override
   Future<TransportRoute?> getRouteById(String id) async {
-    try {
-      final results = await Future.wait([
-        _remoteDataSource.getParadasDeRuta(id),
-        _remoteDataSource.getGeometriaRuta(id),
-        _getRutasCached(),
-      ]);
-      final apiParadas = results[0] as List<ParadaModel>;
-      final apiGeometria = results[1] as GeometriaRutaModel?;
-      final apiRutas = results[2] as List<RutaApiModel>;
+    // Propaga la excepción si la API falla: la UI mostrará el estado de error.
+    final results = await Future.wait([
+      _remoteDataSource.getParadasDeRuta(id),
+      _remoteDataSource.getGeometriaRuta(id),
+      _getRutasCached(),
+    ]);
+    final apiParadas = results[0] as List<ParadaModel>;
+    final apiGeometria = results[1] as GeometriaRutaModel?;
+    final apiRutas = results[2] as List<RutaApiModel>;
 
-      final match = apiRutas.where((r) => r.id == id).firstOrNull;
-      if (match == null) {
-        // La API está disponible pero la ruta no existe: no inventar datos.
-        return null;
-      }
-
-      final stopsDomain = _mapParadasDeRuta(apiParadas);
-      List<GeoPoint>? geometry;
-      if (apiGeometria != null &&
-          apiGeometria.coordenadasLineString.isNotEmpty) {
-        geometry = apiGeometria.coordenadasLineString
-            .map((c) => GeoPoint(c[0], c[1]))
-            .toList();
-      }
-
-      return mapRutaApiToDomain(match, stops: stopsDomain, geometry: geometry);
-    } catch (_) {
-      return _demoRepository.getRouteById(id);
+    final match = apiRutas.where((r) => r.id == id).firstOrNull;
+    if (match == null) {
+      // La API está disponible pero la ruta no existe: no inventar datos.
+      return null;
     }
+
+    final stopsDomain = _mapParadasDeRuta(apiParadas);
+    List<GeoPoint>? geometry;
+    if (apiGeometria != null && apiGeometria.coordenadasLineString.isNotEmpty) {
+      geometry = apiGeometria.coordenadasLineString
+          .map((c) => GeoPoint(c[0], c[1]))
+          .toList();
+    }
+
+    return mapRutaApiToDomain(match, stops: stopsDomain, geometry: geometry);
   }
 
   @override
   Future<List<RouteStop>> getStops(String routeId) async {
-    try {
-      final paradas = await _remoteDataSource.getParadasDeRuta(routeId);
-      // La API puede devolver una secuencia vacía legítimamente.
-      return _mapParadasDeRuta(paradas);
-    } catch (_) {
-      // Sin conexión o error de API: se cae al repositorio demo.
-    }
-    return _demoRepository.getStops(routeId);
+    // Propaga la excepción si la API falla: la UI mostrará el estado de error.
+    // La API puede devolver una secuencia vacía legítimamente.
+    final paradas = await _remoteDataSource.getParadasDeRuta(routeId);
+    return _mapParadasDeRuta(paradas);
   }
 
   List<RouteStop> _mapParadasDeRuta(List<ParadaModel> paradas) {

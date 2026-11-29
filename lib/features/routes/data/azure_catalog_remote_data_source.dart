@@ -1,27 +1,50 @@
 import '../../../core/config/api_config.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/json_utils.dart';
 import 'models/api_models.dart';
 
 /// Fuente de datos remota para consultar catálogos reales de Azure (Empresas, Rutas, Paradas, Tarifas, Destinos).
 class AzureCatalogRemoteDataSource {
   final ApiClient _apiClient = ApiClient();
 
+  /// Extrae una lista de un cuerpo que puede ser un arreglo directo o un
+  /// objeto paginado (`items`, `paradas`, `alternativas`, en camelCase o
+  /// PascalCase según el DTO del backend).
+  static List<T> _parseList<T>(
+    Object? data,
+    List<String> keys,
+    T Function(Map<String, dynamic>) parse,
+  ) {
+    List<dynamic> raw;
+    if (data is List) {
+      raw = data;
+    } else {
+      final map = asJsonMap(data);
+      if (map == null) return const [];
+      raw = const [];
+      for (final key in keys) {
+        final list = asJsonList(jsonValue(map, key));
+        if (list != null) {
+          raw = list;
+          break;
+        }
+      }
+    }
+
+    return raw
+        .whereType<Map>()
+        .map((e) => parse(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
   /// Obtiene el catálogo de medios de transporte registrados (autobús, combi, etc.).
   Future<List<MedioTransporteModel>> getMediosTransporte() async {
     final response = await _apiClient.get(ApiConfig.mediosTransporte);
-
-    if (response.data is List) {
-      final list = response.data as List;
-      return list
-          .map((e) => MedioTransporteModel.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } else if (response.data is Map && response.data['items'] is List) {
-      final list = response.data['items'] as List;
-      return list
-          .map((e) => MedioTransporteModel.fromJson(e as Map<String, dynamic>))
-          .toList();
-    }
-    return [];
+    return _parseList(
+      response.data,
+      const ['items', 'medios', 'mediosTransporte'],
+      MedioTransporteModel.fromJson,
+    );
   }
 
   /// Sonda de disponibilidad del backend en Azure.
@@ -49,7 +72,11 @@ class AzureCatalogRemoteDataSource {
       final list = response.data['items'] as List;
       return list.map((e) => EmpresaModel.fromJson(e)).toList();
     }
-    return [];
+    return _parseList(
+      response.data,
+      const ['items', 'empresas'],
+      EmpresaModel.fromJson,
+    );
   }
 
   /// Obtiene sugerencias de paradas para autocompletar origen/destino.

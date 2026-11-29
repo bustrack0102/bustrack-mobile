@@ -1,5 +1,7 @@
 // Modelos DTO de la API REST de BusTrack para Empresas, Rutas, Paradas, Horarios y Destinos.
 
+import '../../../../core/network/json_utils.dart';
+
 class EmpresaModel {
   final String id;
   final String nombre;
@@ -23,15 +25,14 @@ class EmpresaModel {
 
   factory EmpresaModel.fromJson(Map<String, dynamic> json) {
     return EmpresaModel(
-      id: json['id']?.toString() ?? '',
-      nombre: json['nombre']?.toString() ?? '',
-      siglas: json['siglas']?.toString() ?? '',
-      descripcion: json['descripcion']?.toString(),
-      municipioBase: json['municipioBase']?.toString(),
-      calificacionPromedio:
-          (json['calificacionPromedio'] as num?)?.toDouble() ?? 0.0,
-      totalEvaluaciones: (json['totalEvaluaciones'] as num?)?.toInt() ?? 0,
-      logoUrl: json['logoUrl']?.toString(),
+      id: jsonString(json, 'id') ?? '',
+      nombre: jsonString(json, 'nombre') ?? '',
+      siglas: jsonString(json, 'siglas') ?? '',
+      descripcion: jsonString(json, 'descripcion'),
+      municipioBase: jsonString(json, 'municipioBase'),
+      calificacionPromedio: jsonDouble(json, 'calificacionPromedio') ?? 0.0,
+      totalEvaluaciones: jsonInt(json, 'totalEvaluaciones') ?? 0,
+      logoUrl: jsonString(json, 'logoUrl'),
     );
   }
 }
@@ -53,11 +54,11 @@ class MedioTransporteModel {
 
   factory MedioTransporteModel.fromJson(Map<String, dynamic> json) {
     return MedioTransporteModel(
-      id: json['id']?.toString() ?? '',
-      clave: json['clave']?.toString() ?? '',
-      nombre: json['nombre']?.toString() ?? '',
-      descripcion: json['descripcion']?.toString(),
-      iconoClave: json['iconoClave']?.toString(),
+      id: jsonString(json, 'id') ?? '',
+      clave: jsonString(json, 'clave') ?? '',
+      nombre: jsonString(json, 'nombre') ?? '',
+      descripcion: jsonString(json, 'descripcion'),
+      iconoClave: jsonString(json, 'iconoClave'),
     );
   }
 }
@@ -95,19 +96,17 @@ class ParadaModel {
 
   factory ParadaModel.fromJson(Map<String, dynamic> json) {
     return ParadaModel(
-      id: json['id']?.toString() ?? '',
-      codigo: json['codigo']?.toString(),
-      nombre: json['nombre']?.toString() ?? '',
-      referenciaVisual: json['referenciaVisual']?.toString(),
-      municipio: json['municipio']?.toString(),
-      esTerminal: json['esTerminal'] == true,
-      latitud: (json['latitud'] as num?)?.toDouble() ?? 0.0,
-      longitud: (json['longitud'] as num?)?.toDouble() ?? 0.0,
-      distanciaMetros: (json['distanciaMetros'] as num?)?.toDouble(),
-      orden: (json['orden'] as num?)?.toInt() ??
-          (json['secuencia'] as num?)?.toInt() ??
-          (json['posicion'] as num?)?.toInt(),
-      esAccesible: json['esAccesible'] == true || json['accesible'] == true,
+      id: jsonStringAny(json, const ['id', 'paradaId']) ?? '',
+      codigo: jsonString(json, 'codigo'),
+      nombre: jsonString(json, 'nombre') ?? '',
+      referenciaVisual: jsonString(json, 'referenciaVisual'),
+      municipio: jsonString(json, 'municipio'),
+      esTerminal: jsonBool(json, 'esTerminal'),
+      latitud: jsonDouble(json, 'latitud') ?? 0.0,
+      longitud: jsonDouble(json, 'longitud') ?? 0.0,
+      distanciaMetros: jsonDouble(json, 'distanciaMetros'),
+      orden: jsonIntAny(json, const ['orden', 'secuencia', 'posicion']),
+      esAccesible: jsonBoolAny(json, const ['esAccesible', 'accesible']),
     );
   }
 }
@@ -143,30 +142,30 @@ class RutaApiModel {
 
   factory RutaApiModel.fromJson(Map<String, dynamic> json) {
     return RutaApiModel(
-      id: json['id']?.toString() ?? json['rutaId']?.toString() ?? '',
-      codigo: json['codigo']?.toString() ?? '',
-      nombre:
-          json['nombre']?.toString() ?? json['nombreRuta']?.toString() ?? '',
-      descripcion: json['descripcion']?.toString(),
-      empresaNombre: json['empresa'] != null && json['empresa'] is Map
-          ? json['empresa']['nombre']?.toString()
-          : json['empresaNombre']?.toString(),
-      medioTransporte: json['medioTransporte']?.toString(),
-      paradaOrigenNombre:
-          json['paradaOrigen'] != null && json['paradaOrigen'] is Map
-              ? json['paradaOrigen']['nombre']?.toString()
-              : json['paradaOrigenNombre']?.toString(),
-      paradaDestinoNombre:
-          json['paradaDestino'] != null && json['paradaDestino'] is Map
-              ? json['paradaDestino']['nombre']?.toString()
-              : json['paradaDestinoNombre']?.toString(),
-      totalParadas: (json['totalParadas'] as num?)?.toInt() ?? 0,
-      tarifaBaseMxn: (json['tarifaBaseMxn'] as num?)?.toDouble() ??
-          (json['tarifaAproximadaMxn'] as num?)?.toDouble() ??
+      id: jsonStringAny(json, const ['id', 'rutaId']) ?? '',
+      codigo: jsonString(json, 'codigo') ?? '',
+      nombre: jsonStringAny(json, const ['nombre', 'nombreRuta']) ?? '',
+      descripcion: jsonString(json, 'descripcion'),
+      empresaNombre: jsonNestedName(json, 'empresa') ??
+          jsonString(json, 'empresaNombre'),
+      medioTransporte: jsonNestedName(json, 'medioTransporte') ??
+          jsonString(json, 'medioTransporteNombre'),
+      paradaOrigenNombre: jsonNestedName(json, 'paradaOrigen') ??
+          jsonString(json, 'paradaOrigenNombre'),
+      paradaDestinoNombre: jsonNestedName(json, 'paradaDestino') ??
+          jsonString(json, 'paradaDestinoNombre'),
+      totalParadas:
+          jsonIntAny(json, const ['totalParadas', 'totalParadasRuta']) ?? 0,
+      tarifaBaseMxn: jsonDoubleAny(
+            json,
+            const ['tarifaBaseMxn', 'tarifaAproximadaMxn'],
+          ) ??
           0.0,
-      tiempoEstimadoMin: (json['tiempoEstimadoMin'] as num?)?.toDouble() ??
-          (json['tiempoTotalEstimadoMin'] as num?)?.toDouble(),
-      distanciaTotalKm: (json['distanciaTotalKm'] as num?)?.toDouble(),
+      tiempoEstimadoMin: jsonDoubleAny(
+        json,
+        const ['tiempoEstimadoMin', 'tiempoTotalEstimadoMin'],
+      ),
+      distanciaTotalKm: jsonDouble(json, 'distanciaTotalKm'),
     );
   }
 }
@@ -186,31 +185,39 @@ class GeometriaRutaModel {
 
   factory GeometriaRutaModel.fromJson(Map<String, dynamic> json) {
     List<List<double>> coords = [];
-    if (json['trazoGeoJson'] != null &&
-        json['trazoGeoJson']['coordinates'] is List) {
-      final list = json['trazoGeoJson']['coordinates'] as List;
-      for (var point in list) {
-        if (point is List && point.length >= 2) {
-          final lng = (point[0] as num).toDouble();
-          final lat = (point[1] as num).toDouble();
-          coords.add([lat, lng]);
+    final trazo = asJsonMap(jsonValue(json, 'trazoGeoJson'));
+    final rawCoords = asJsonList(
+      trazo == null ? null : jsonValue(trazo, 'coordinates'),
+    );
+    if (rawCoords != null) {
+      for (final point in rawCoords) {
+        final pair = asJsonList(point);
+        if (pair != null && pair.length >= 2) {
+          final lng = _toDouble(pair[0]);
+          final lat = _toDouble(pair[1]);
+          if (lng != null && lat != null) coords.add([lat, lng]);
         }
       }
     }
 
     List<double>? bbox;
-    if (json['boundingBox'] is List) {
-      bbox = (json['boundingBox'] as List)
-          .map((e) => (e as num).toDouble())
-          .toList();
+    final rawBbox = asJsonList(jsonValue(json, 'boundingBox'));
+    if (rawBbox != null) {
+      bbox = rawBbox.map(_toDouble).whereType<double>().toList();
     }
 
     return GeometriaRutaModel(
-      rutaId: json['rutaId']?.toString() ?? '',
-      nombre: json['nombre']?.toString() ?? '',
+      rutaId: jsonString(json, 'rutaId') ?? '',
+      nombre: jsonString(json, 'nombre') ?? '',
       boundingBox: bbox,
       coordenadasLineString: coords,
     );
+  }
+
+  static double? _toDouble(Object? value) {
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value);
+    return null;
   }
 }
 
@@ -232,20 +239,26 @@ class TarifaCalculoModel {
   });
 
   factory TarifaCalculoModel.fromJson(Map<String, dynamic> json) {
+    final tipoPasajero = jsonString(json, 'tipoPasajero');
+    final moneda = jsonString(json, 'moneda') ?? 'MXN';
+    final monto = jsonDoubleAny(
+          json,
+          const ['montoMxn', 'tarifaFinalMxn', 'tarifaRegularMxn'],
+        ) ??
+        0.0;
+    final leyendaApi = jsonString(json, 'leyenda');
+
     return TarifaCalculoModel(
-      rutaId: json['rutaId']?.toString() ?? '',
-      paradaSubidaNombre:
-          json['paradaSubida'] != null && json['paradaSubida'] is Map
-              ? json['paradaSubida']['nombre']?.toString() ?? ''
-              : '',
-      paradaBajadaNombre:
-          json['paradaBajada'] != null && json['paradaBajada'] is Map
-              ? json['paradaBajada']['nombre']?.toString() ?? ''
-              : '',
-      montoMxn: (json['montoMxn'] as num?)?.toDouble() ?? 0.0,
-      esCostoAproximado: json['esCostoAproximado'] == true,
-      leyenda: json['leyenda']?.toString() ??
-          'Costo aproximado sujeto a tarifa vigente',
+      rutaId: jsonString(json, 'rutaId') ?? '',
+      paradaSubidaNombre: jsonNestedName(json, 'paradaSubida') ?? '',
+      paradaBajadaNombre: jsonNestedName(json, 'paradaBajada') ?? '',
+      montoMxn: monto,
+      esCostoAproximado: jsonBool(json, 'esCostoAproximado') ||
+          jsonValue(json, 'tarifaFinalMxn') != null,
+      leyenda: leyendaApi ??
+          (tipoPasajero == null
+              ? 'Costo aproximado sujeto a tarifa vigente'
+              : 'Costo aproximado ($tipoPasajero, $moneda)'),
     );
   }
 }
@@ -277,17 +290,16 @@ class DestinoTuristicoModel {
 
   factory DestinoTuristicoModel.fromJson(Map<String, dynamic> json) {
     return DestinoTuristicoModel(
-      id: json['id']?.toString() ?? '',
-      nombre: json['nombre']?.toString() ?? '',
-      categoria: json['categoria']?.toString() ?? '',
-      descripcion: json['descripcion']?.toString(),
-      municipio: json['municipio']?.toString(),
-      horarioVisita: json['horarioVisita']?.toString(),
-      imagenUrl: json['imagenUrl']?.toString(),
-      latitud: (json['latitud'] as num?)?.toDouble() ?? 0.0,
-      longitud: (json['longitud'] as num?)?.toDouble() ?? 0.0,
-      calificacionPromedio:
-          (json['calificacionPromedio'] as num?)?.toDouble() ?? 0.0,
+      id: jsonString(json, 'id') ?? '',
+      nombre: jsonString(json, 'nombre') ?? '',
+      categoria: jsonString(json, 'categoria') ?? '',
+      descripcion: jsonString(json, 'descripcion'),
+      municipio: jsonString(json, 'municipio'),
+      horarioVisita: jsonString(json, 'horarioVisita'),
+      imagenUrl: jsonString(json, 'imagenUrl'),
+      latitud: jsonDouble(json, 'latitud') ?? 0.0,
+      longitud: jsonDouble(json, 'longitud') ?? 0.0,
+      calificacionPromedio: jsonDouble(json, 'calificacionPromedio') ?? 0.0,
     );
   }
 }

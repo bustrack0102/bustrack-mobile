@@ -4,7 +4,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_states.dart';
-import '../../../routes/data/demo_route_repository.dart';
+import '../../../routes/data/azure_route_repository.dart';
 import '../../../routes/domain/repositories/route_repository.dart';
 import '../../../routes/presentation/screens/route_detail_screen.dart';
 import '../../domain/journey_history_service.dart';
@@ -35,7 +35,9 @@ class _TripHistoryScreenState extends State<TripHistoryScreen> {
   void initState() {
     super.initState();
     _historyService = widget.historyService ?? JourneyHistoryService.instance;
-    _repository = widget.repository ?? const DemoRouteRepository();
+    // La app principal resuelve los detalles desde la API central. El modo
+    // Demo no comparte historial ni repositorio con esta pantalla.
+    _repository = widget.repository ?? AzureRouteRepository();
   }
 
   Future<void> _openSearchRoute(RouteSearchRecord record) async {

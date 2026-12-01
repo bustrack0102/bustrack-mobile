@@ -153,3 +153,11 @@ Los endpoints fueron probados después de la corrección:
 ---
 *Esta entrada fue añadida tras la investigación y corrección del problema HTTP 500 en consultas a Azure Cosmos DB for MongoDB vCore. Los detalles técnicos y decisiones de corrección se documentan para mantener la trazabilidad en Memoria.md.*
 >>>>>>> 4cccb8c81283fae8e72c7cb9a0fadf90eba374e1
+
+- **2026-12-01 (Incremento de `versionCode` para Google Play Console):**
+  - **Decisión:** Incrementar la versión en `pubspec.yaml` de `1.1.0+5` a `1.1.0+6` (`versionCode = 6`, `versionName = 1.1.0`).
+  - **Motivo:** Google Play Console rechazó `app-release.aab` porque el código de versión `5` ya había sido utilizado previamente (cumplimiento de regla 9 de `AGENTS.md`).
+  - **Archivos afectados:** `pubspec.yaml`, `Memoria.md`.
+  - **Estado:** Actualizado; `flutter pub get` y `flutter analyze` ejecutados sin errores (`No issues found!`). Pendiente generar y subir el nuevo `app-release.aab` firmado (`android/key.properties` no está presente en el entorno local del workspace).
+  - **Riesgos:** Ninguno en código; verificar que la firma release (`android/key.properties` o variables `ANDROID_KEYSTORE_*`) esté configurada al compilar el AAB.
+  - **Relación con otros repositorios:** Sin cambios en contratos de API ni otros repositorios.

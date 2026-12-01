@@ -54,9 +54,6 @@ class ApiConfig {
   static const String logout = '/api/v1/auth/logout';
   static const String recuperarPassword = '/api/v1/auth/recuperar-password';
   static const String restablecerPassword = '/api/v1/auth/restablecer-password';
-  static const String verificarCorreo = '/api/v1/auth/verificar-correo';
-  static const String reenviarVerificacion =
-      '/api/v1/auth/reenviar-verificacion';
   static const String usuarioMe = '/api/v1/usuarios/me';
 
   // --- Módulo 2: Empresas y Medios de Transporte ---

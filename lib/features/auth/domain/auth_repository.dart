@@ -38,11 +38,4 @@ abstract class AuthRepository {
     required String nuevaPassword,
     required String confirmacionPassword,
   });
-
-  Future<bool> verificarCorreo({
-    required String correo,
-    required String token,
-  });
-
-  Future<void> reenviarVerificacion(String correo);
 }

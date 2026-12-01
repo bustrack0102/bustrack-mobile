@@ -146,8 +146,8 @@ class RutaApiModel {
       codigo: jsonString(json, 'codigo') ?? '',
       nombre: jsonStringAny(json, const ['nombre', 'nombreRuta']) ?? '',
       descripcion: jsonString(json, 'descripcion'),
-      empresaNombre: jsonNestedName(json, 'empresa') ??
-          jsonString(json, 'empresaNombre'),
+      empresaNombre:
+          jsonNestedName(json, 'empresa') ?? jsonString(json, 'empresaNombre'),
       medioTransporte: jsonNestedName(json, 'medioTransporte') ??
           jsonString(json, 'medioTransporteNombre'),
       paradaOrigenNombre: jsonNestedName(json, 'paradaOrigen') ??

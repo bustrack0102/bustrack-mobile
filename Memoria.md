@@ -247,6 +247,14 @@ Flutter -> API central por HTTPS/REST. No acceso directo a Cosmos ni a ML/GenAI.
   - **Riesgos:** Ninguno. La aplicación cuenta con fallback resiliente si el backend no se encuentra disponible.
   - **Relación con otros repos:** Alineado 1:1 con `bustrack-api` en Azure.
 
+- **2026-12-01:** eliminación completa de obligatoriedad de verificación de correo electrónico en registro y login.
+  - **Decisión:** Retirar `EmailVerificationScreen`, `EmailVerifiedScreen`, las rutas y métodos `verificarCorreo`/`reenviarVerificacion` en `ApiConfig`, `AuthInterceptor`, `AuthRemoteDataSource`, `AuthRepository` y `AuthRepositoryImpl`, y actualizar `BusTrackNavigationCoordinator` (`lib/main.dart`) para que tras un registro exitoso (`RegisterScreen.onRegisterSuccess`) el usuario ingrese directamente a `AppScreenState.mainShell` con los tokens ya almacenados de forma segura.
+  - **Motivo:** Alinear la app móvil con el backend `bustrack-api`, permitiendo acceso inmediato tras el registro y login sin bloqueos ni envíos de correo de confirmación.
+  - **Archivos afectados:** `lib/main.dart`, `lib/core/config/api_config.dart`, `lib/core/network/auth_interceptor.dart`, `lib/features/auth/domain/auth_repository.dart`, `lib/features/auth/data/{auth_remote_data_source.dart, auth_repository_impl.dart}`, eliminación de `lib/features/auth/presentation/screens/{email_verification_screen.dart, email_verified_screen.dart}`, `test/widget_test.dart`, `Memoria.md`.
+  - **Estado:** Actualizado y validado con `flutter analyze` y `flutter test`.
+  - **Riesgos:** Ninguno; se preservan `FlutterSecureStorage`, refresh token, logout, recuperación de contraseña y Modo Demo intactos.
+  - **Relación con otros repos:** Alineado con `bustrack-api-main` (`POST /api/v1/auth/registro` y `POST /api/v1/auth/login`).
+
 - **2026-11-25:** consolidación de la documentación integral de desarrollo para la Tesina General.
   - **Decisión:** Crear `docs/documentacion-desarrollo-bustrack.md` con la configuración inicial, arquitectura, reglas de código, seguridad y privacidad, calidad y CI/CD, construcción de producción, historial de versiones, integración con la API, sistema de diseño, procedimientos operativos y alcance entregado. El documento se redacta en tono de entrega funcional: unifica la paleta y los timeouts con los valores canónicos del código, presenta las capacidades implementadas por módulo y describe las líneas de evolución como siguientes iteraciones, manteniendo precisión sobre la adquisición desacoplada de las muestras del acelerómetro.
   - **Motivo:** Contar con un documento único, verificable y honesto que sirva como base documental de la tesina y evite declarar como terminado lo que aún es parcial o pendiente.

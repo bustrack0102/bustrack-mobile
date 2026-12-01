@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import 'core/network/session_events.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/data/auth_repository_impl.dart';
-import 'features/auth/presentation/screens/email_verification_screen.dart';
-import 'features/auth/presentation/screens/email_verified_screen.dart';
 import 'features/auth/presentation/screens/forgot_password_screen.dart';
 import 'features/auth/presentation/screens/login_screen.dart';
 import 'features/auth/presentation/screens/register_screen.dart';
@@ -46,8 +44,6 @@ enum AppScreenState {
   splash,
   register,
   login,
-  emailVerification,
-  emailVerified,
   forgotPassword,
   resetPassword,
   mainShell,
@@ -58,7 +54,6 @@ class _BusTrackNavigationCoordinatorState
     extends State<BusTrackNavigationCoordinator> {
   AppScreenState _currentScreen = AppScreenState.splash;
   bool _isDemoMode = false;
-  String _pendingVerificationEmail = '';
   String _passwordRecoveryEmail = '';
   final _authRepository = AuthRepositoryImpl();
 
@@ -116,31 +111,12 @@ class _BusTrackNavigationCoordinatorState
       case AppScreenState.register:
         return RegisterScreen(
           onLoginTap: () => _navigateTo(AppScreenState.login),
-          onRegisterSuccess: (email) {
-            _pendingVerificationEmail = email;
-            _navigateTo(AppScreenState.emailVerification);
+          onRegisterSuccess: (_) {
+            _isDemoMode = false;
+            _navigateTo(AppScreenState.mainShell);
           },
           onDemoTap: () {
             _navigateTo(AppScreenState.demoShell);
-          },
-        );
-
-      case AppScreenState.emailVerification:
-        return EmailVerificationScreen(
-          email: _pendingVerificationEmail,
-          onVerificationSuccess: () {
-            _navigateTo(AppScreenState.emailVerified);
-          },
-          onBackToRegister: () => _navigateTo(AppScreenState.register),
-          onEmailChanged: (newEmail) {
-            _pendingVerificationEmail = newEmail;
-          },
-        );
-
-      case AppScreenState.emailVerified:
-        return EmailVerifiedScreen(
-          onContinue: () {
-            _navigateTo(AppScreenState.login);
           },
         );
 

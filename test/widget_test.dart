@@ -6,7 +6,6 @@ import 'package:bustrack_mobile/features/splash/presentation/screens/splash_scre
 import 'package:bustrack_mobile/features/auth/presentation/screens/login_screen.dart';
 import 'package:bustrack_mobile/features/auth/presentation/screens/register_screen.dart';
 import 'package:bustrack_mobile/features/auth/presentation/screens/forgot_password_screen.dart';
-import 'package:bustrack_mobile/features/auth/presentation/screens/email_verification_screen.dart';
 import 'package:bustrack_mobile/features/demo/presentation/screens/demo_shell_screen.dart';
 import 'package:bustrack_mobile/core/widgets/live_status_card.dart';
 
@@ -86,21 +85,21 @@ void main() {
     );
 
     testWidgets(
-      '6. EmailVerificationScreen muestra correo enmascarado y controles de token',
+      '6. RegisterScreen muestra formulario completo sin exigir verificación de correo',
       (WidgetTester tester) async {
         await tester.pumpWidget(
           MaterialApp(
-            home: EmailVerificationScreen(
-              email: 'carlos.mendoza@correo.com',
-              onVerificationSuccess: () {},
-              onBackToRegister: () {},
+            home: RegisterScreen(
+              onLoginTap: () {},
+              onRegisterSuccess: (_) {},
+              onDemoTap: () {},
             ),
           ),
         );
 
-        expect(find.text('Confirma tu correo electrónico'), findsOneWidget);
-        expect(find.text('Verificar y activar cuenta'), findsOneWidget);
-        expect(find.text('c***a@correo.com'), findsOneWidget);
+        expect(find.text('Crear Cuenta'), findsOneWidget);
+        expect(find.text('Confirma tu correo electrónico'), findsNothing);
+        expect(find.text('Verificar y activar cuenta'), findsNothing);
       },
     );
   });

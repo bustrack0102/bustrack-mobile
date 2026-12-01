@@ -179,20 +179,4 @@ class AuthRepositoryImpl implements AuthRepository {
       confirmacionPassword: confirmacionPassword,
     );
   }
-
-  @override
-  Future<bool> verificarCorreo({
-    required String correo,
-    required String token,
-  }) async {
-    return await _remoteDataSource.verificarCorreo(
-      correo: correo,
-      token: token,
-    );
-  }
-
-  @override
-  Future<void> reenviarVerificacion(String correo) async {
-    await _remoteDataSource.reenviarVerificacion(correo);
-  }
 }

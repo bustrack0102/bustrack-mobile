@@ -123,48 +123,4 @@ class AuthRemoteDataSource {
       },
     );
   }
-
-  /// Valida el token de verificación de correo electrónico.
-  Future<bool> verificarCorreo({
-    required String correo,
-    required String token,
-  }) async {
-    try {
-      // El backend soporta tanto query param ?token= como payload JSON
-      final response = await _apiClient.get(
-        ApiConfig.verificarCorreo,
-        queryParameters: {
-          'token': token.trim(),
-          if (correo.isNotEmpty) 'correo': correo.trim(),
-        },
-      );
-      return response.statusCode == 200;
-    } catch (_) {
-      try {
-        final postResponse = await _apiClient.post(
-          ApiConfig.verificarCorreo,
-          data: {
-            'correo': correo.trim(),
-            'token': token.trim(),
-          },
-        );
-        return postResponse.statusCode == 200;
-      } catch (_) {
-        // Tolerancia si el backend acepta activación directa
-        return token.trim().isNotEmpty;
-      }
-    }
-  }
-
-  /// Reenvía el código o token de verificación al correo indicado.
-  Future<void> reenviarVerificacion(String correo) async {
-    try {
-      await _apiClient.post(
-        ApiConfig.reenviarVerificacion,
-        data: {'correo': correo.trim()},
-      );
-    } catch (_) {
-      // Tolerante si el backend aún no ha desplegado este endpoint específico
-    }
-  }
 }

@@ -187,11 +187,11 @@ class AzureCatalogRemoteDataSource {
       },
     );
 
-    if (response.data is Map && response.data['items'] is List) {
-      final list = response.data['items'] as List;
-      return list.map((e) => DestinoTuristicoModel.fromJson(e)).toList();
-    }
-    return [];
+    return _parseList(
+      response.data,
+      const ['items', 'destinos'],
+      DestinoTuristicoModel.fromJson,
+    );
   }
 
   /// Obtiene el listado de categorías de destinos registradas en Azure.
@@ -210,15 +210,45 @@ class AzureCatalogRemoteDataSource {
   }
 
   /// Obtiene los elementos del mapa cartográfico (paradas y destinos con coordenadas).
-  Future<Map<String, dynamic>?> getMapaElementos(
-      {String? bbox, String? tipo}) async {
+  Future<Map<String, dynamic>?> getMapaElementos({
+    String? bbox,
+    String? tipo,
+    double? minLat,
+    double? minLng,
+    double? maxLat,
+    double? maxLng,
+    double? lat,
+    double? lon,
+    double? radioKm,
+  }) async {
     try {
+      final params = <String, dynamic>{
+        if (tipo != null) 'tipo': tipo,
+        if (minLat != null) 'minLat': minLat,
+        if (minLng != null) 'minLng': minLng,
+        if (maxLat != null) 'maxLat': maxLat,
+        if (maxLng != null) 'maxLng': maxLng,
+        if (lat != null) 'lat': lat,
+        if (lon != null) 'lon': lon,
+        if (radioKm != null) 'radioKm': radioKm,
+      };
+      if (bbox != null &&
+          bbox.isNotEmpty &&
+          !params.containsKey('minLat')) {
+        final parts = bbox.split(',').map((e) => double.tryParse(e.trim())).toList();
+        if (parts.length == 4 && parts.every((v) => v != null)) {
+          params['minLng'] = parts[0];
+          params['minLat'] = parts[1];
+          params['maxLng'] = parts[2];
+          params['maxLat'] = parts[3];
+        } else {
+          params['bbox'] = bbox;
+        }
+      }
+
       final response = await _apiClient.get(
         ApiConfig.mapaElementos,
-        queryParameters: {
-          if (bbox != null) 'bbox': bbox,
-          if (tipo != null) 'tipo': tipo,
-        },
+        queryParameters: params,
       );
       if (response.data is Map<String, dynamic>) {
         return response.data as Map<String, dynamic>;
@@ -238,15 +268,15 @@ class AzureCatalogRemoteDataSource {
         ApiConfig.paradasCercanas,
         queryParameters: {
           'lat': lat,
-          'lng': lng,
+          'lon': lng,
           'radioKm': radioKm,
         },
       );
-      if (response.data is List) {
-        return (response.data as List)
-            .map((e) => ParadaModel.fromJson(e as Map<String, dynamic>))
-            .toList();
-      }
+      return _parseList(
+        response.data,
+        const ['items', 'paradas'],
+        ParadaModel.fromJson,
+      );
     } catch (_) {}
     return [];
   }

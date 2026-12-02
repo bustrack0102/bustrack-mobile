@@ -1,5 +1,6 @@
 import '../../../core/config/api_config.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/json_utils.dart';
 
 /// Modelo de solicitud para recomendaciones de viaje con GenAI.
 class RecomendacionRequest {
@@ -18,8 +19,10 @@ class RecomendacionRequest {
   Map<String, dynamic> toJson() => {
         'origen': origen,
         'destino': destino,
-        if (horario != null) 'horario': horario,
-        if (preferencias != null) 'preferencias': preferencias,
+        if (horario != null && horario!.trim().isNotEmpty)
+          'horaSalidaDeseada': horario!.trim(),
+        if (preferencias != null && preferencias!.isNotEmpty)
+          'preferencia': preferencias!.join(', '),
       };
 }
 
@@ -42,20 +45,51 @@ class RecomendacionResponse {
   });
 
   factory RecomendacionResponse.fromJson(Map<String, dynamic> json) {
+    final rawRutas = asJsonList(jsonValueAny(json, const ['rutasSugeridas']));
+    final rutas = <String>[];
+    String? tiempo = jsonString(json, 'tiempoEstimado');
+    double? costo = jsonDouble(json, 'costoAproximadoMxn');
+
+    if (rawRutas != null) {
+      for (final entry in rawRutas) {
+        final map = asJsonMap(entry);
+        if (map != null) {
+          final codigo = jsonString(map, 'codigo');
+          final nombre = jsonString(map, 'nombre');
+          final label = [
+            if (codigo != null) codigo,
+            if (nombre != null) nombre,
+          ].join(' · ');
+          if (label.isNotEmpty) {
+            rutas.add(label);
+          }
+          tiempo ??= () {
+            final mins = jsonDouble(map, 'tiempoEstimadoMinutos')?.round();
+            return mins != null && mins > 0 ? '$mins min' : null;
+          }();
+          costo ??= jsonDouble(map, 'tarifaEstimadaMxn');
+        } else if (entry != null) {
+          final text = entry.toString();
+          if (text.isNotEmpty) rutas.add(text);
+        }
+      }
+    }
+
     return RecomendacionResponse(
-      id: json['id']?.toString() ?? '',
-      recomendacion: json['recomendacion']?.toString() ??
-          json['mensaje']?.toString() ??
+      id: jsonStringAny(json, const ['recomendacionId', 'id']) ?? '',
+      recomendacion: jsonStringAny(
+            json,
+            const ['explicacion', 'recomendacion', 'mensaje'],
+          ) ??
           '',
-      rutasSugeridas: json['rutasSugeridas'] is List
-          ? (json['rutasSugeridas'] as List).map((e) => e.toString()).toList()
-          : const [],
-      tiempoEstimado: json['tiempoEstimado']?.toString(),
-      costoAproximadoMxn: json['costoAproximadoMxn'] != null
-          ? double.tryParse(json['costoAproximadoMxn'].toString())
-          : null,
-      fechaCreacion:
-          json['fechaCreacion']?.toString() ?? DateTime.now().toIso8601String(),
+      rutasSugeridas: rutas,
+      tiempoEstimado: tiempo,
+      costoAproximadoMxn: costo,
+      fechaCreacion: jsonStringAny(
+            json,
+            const ['generadoEn', 'creadoEnUtc', 'fechaCreacion'],
+          ) ??
+          DateTime.now().toIso8601String(),
     );
   }
 }

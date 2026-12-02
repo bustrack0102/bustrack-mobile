@@ -93,7 +93,6 @@ class ApiConfig {
   // --- Módulo 7: Sensores, Machine Learning & GenAI ---
   static const String sensoresLotes = '/api/v1/sensores/lotes';
   static const String telemetriaInferencia = '/api/v1/telemetria/inferencia';
-  static const String mlClasificarPatron = '/api/v1/ml/clasificar-patron';
   static const String recomendaciones = '/api/v1/recomendaciones';
   static const String recomendacionesHistorial =
       '/api/v1/recomendaciones/historial';

@@ -96,7 +96,10 @@ class RecomendacionResponse {
 
 /// Fuente de datos remota para el servicio de IA Generativa de recomendaciones de viaje.
 class RecomendacionesRemoteDataSource {
-  final ApiClient _apiClient = ApiClient();
+  final ApiClient _apiClient;
+
+  RecomendacionesRemoteDataSource({ApiClient? apiClient})
+      : _apiClient = apiClient ?? ApiClient();
 
   /// Solicita una recomendación de viaje asistida por IA.
   Future<RecomendacionResponse?> solicitarRecomendacion(

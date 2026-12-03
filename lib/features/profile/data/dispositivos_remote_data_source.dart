@@ -28,7 +28,10 @@ class DispositivoModel {
 
 /// Fuente de datos remota para el registro y gestión de dispositivos con FCM.
 class DispositivosRemoteDataSource {
-  final ApiClient _apiClient = ApiClient();
+  final ApiClient _apiClient;
+
+  DispositivosRemoteDataSource({ApiClient? apiClient})
+      : _apiClient = apiClient ?? ApiClient();
 
   /// Registra el token de Firebase Cloud Messaging del dispositivo del usuario.
   Future<DispositivoModel?> registrarDispositivo({

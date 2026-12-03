@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../../core/storage/secure_storage_service.dart';
 import '../../notifications/data/push_notification_service.dart';
 import '../../sensors/domain/services/accelerometer_service.dart';
@@ -7,12 +9,24 @@ import 'models/user_model.dart';
 
 /// Implementación del repositorio de Autenticación conectando la API de Azure con el almacenamiento seguro.
 class AuthRepositoryImpl implements AuthRepository {
-  final AuthRemoteDataSource _remoteDataSource = AuthRemoteDataSource();
-  final SecureStorageService _storage = SecureStorageService();
+  final AuthRemoteDataSource _remoteDataSource;
+  final SecureStorageService _storage;
 
   static final AuthRepositoryImpl _instance = AuthRepositoryImpl._internal();
   factory AuthRepositoryImpl() => _instance;
-  AuthRepositoryImpl._internal();
+
+  AuthRepositoryImpl._internal()
+      : _remoteDataSource = AuthRemoteDataSource(),
+        _storage = SecureStorageService();
+
+  /// Constructor para pruebas automatizadas con dependencias sustituibles.
+  /// No se usa en runtime de producción.
+  @visibleForTesting
+  AuthRepositoryImpl.forTesting({
+    required AuthRemoteDataSource remoteDataSource,
+    required SecureStorageService storage,
+  })  : _remoteDataSource = remoteDataSource,
+        _storage = storage;
 
   @override
   Future<UserModel> login({

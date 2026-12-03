@@ -15,7 +15,8 @@ void main() {
       );
 
       expect(find.byType(SplashScreen), findsOneWidget);
-      expect(find.text('V2.0 OFICIAL'), findsOneWidget);
+      expect(find.text('VERSIÓN MÓVIL'), findsOneWidget);
+      expect(find.text('V2.0 OFICIAL'), findsNothing);
       expect(find.text('Comenzar'), findsOneWidget);
       await t.tap(find.text('Comenzar'));
       expect(started, isTrue);

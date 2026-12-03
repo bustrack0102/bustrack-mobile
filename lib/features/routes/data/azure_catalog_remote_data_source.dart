@@ -5,7 +5,10 @@ import 'models/api_models.dart';
 
 /// Fuente de datos remota para consultar catálogos reales de Azure (Empresas, Rutas, Paradas, Tarifas, Destinos).
 class AzureCatalogRemoteDataSource {
-  final ApiClient _apiClient = ApiClient();
+  final ApiClient _apiClient;
+
+  AzureCatalogRemoteDataSource({ApiClient? apiClient})
+      : _apiClient = apiClient ?? ApiClient();
 
   /// Extrae una lista de un cuerpo que puede ser un arreglo directo o un
   /// objeto paginado (`items`, `paradas`, `alternativas`, en camelCase o

@@ -1,17 +1,25 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import '../config/api_config.dart';
 import 'api_exceptions.dart';
 import 'auth_interceptor.dart';
 
 /// Cliente HTTP centralizado basado en Dio para comunicarse con el Backend de Azure.
 class ApiClient {
-  late final Dio _dio;
+  final Dio _dio;
 
   static final ApiClient _instance = ApiClient._internal();
   factory ApiClient() => _instance;
 
-  ApiClient._internal() {
-    _dio = Dio(
+  ApiClient._internal() : _dio = _buildDio();
+
+  /// Constructor para pruebas automatizadas: permite inyectar un [Dio] con un
+  /// adaptador HTTP simulado. Nunca se usa en runtime de producción.
+  @visibleForTesting
+  ApiClient.forTesting(Dio dio) : _dio = dio;
+
+  static Dio _buildDio() {
+    final dio = Dio(
       BaseOptions(
         baseUrl: ApiConfig.baseUrl,
         connectTimeout:
@@ -26,7 +34,8 @@ class ApiClient {
       ),
     );
 
-    _dio.interceptors.add(AuthInterceptor());
+    dio.interceptors.add(AuthInterceptor());
+    return dio;
   }
 
   /// Realiza peticiones GET procesando errores.

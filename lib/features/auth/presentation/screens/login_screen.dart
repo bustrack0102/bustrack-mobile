@@ -283,7 +283,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                // Tarjeta informativa sobre transporte metropolitano en vivo
+                // Tarjeta informativa sobre la consulta de transporte metropolitano
                 const LiveStatusCard(),
                 const SizedBox(height: 24),
 

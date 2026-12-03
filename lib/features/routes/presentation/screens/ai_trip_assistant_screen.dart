@@ -8,8 +8,9 @@ import '../../../routes/data/recomendaciones_remote_data_source.dart';
 /// Pantalla interactiva del Asistente de Viaje Inteligente impulsado por IA Generativa.
 class AiTripAssistantScreen extends StatefulWidget {
   final VoidCallback? onBack;
+  final RecomendacionesRemoteDataSource? dataSource;
 
-  const AiTripAssistantScreen({super.key, this.onBack});
+  const AiTripAssistantScreen({super.key, this.onBack, this.dataSource});
 
   @override
   State<AiTripAssistantScreen> createState() => _AiTripAssistantScreenState();
@@ -19,7 +20,7 @@ class _AiTripAssistantScreenState extends State<AiTripAssistantScreen> {
   final _origenController = TextEditingController();
   final _destinoController = TextEditingController();
   final _preferenciasController = TextEditingController();
-  final _dataSource = RecomendacionesRemoteDataSource();
+  late final RecomendacionesRemoteDataSource _dataSource;
 
   bool _isLoading = false;
   RecomendacionResponse? _currentRecommendation;
@@ -39,6 +40,7 @@ class _AiTripAssistantScreenState extends State<AiTripAssistantScreen> {
   @override
   void initState() {
     super.initState();
+    _dataSource = widget.dataSource ?? RecomendacionesRemoteDataSource();
     _loadHistorial();
   }
 

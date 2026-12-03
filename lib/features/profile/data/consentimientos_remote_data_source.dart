@@ -33,7 +33,10 @@ class ConsentimientoModel {
 
 /// Fuente de datos remota para consentimientos del usuario en Azure.
 class ConsentimientosRemoteDataSource {
-  final ApiClient _apiClient = ApiClient();
+  final ApiClient _apiClient;
+
+  ConsentimientosRemoteDataSource({ApiClient? apiClient})
+      : _apiClient = apiClient ?? ApiClient();
 
   /// Obtiene el estado actual del consentimiento del usuario autenticado.
   Future<ConsentimientoModel?> getMiConsentimiento() async {

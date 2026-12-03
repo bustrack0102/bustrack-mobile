@@ -11,11 +11,13 @@ import '../../../auth/data/models/user_model.dart';
 class EditProfileScreen extends StatefulWidget {
   final UserModel? user;
   final VoidCallback onSaved;
+  final AuthRepositoryImpl? authRepository;
 
   const EditProfileScreen({
     super.key,
     this.user,
     required this.onSaved,
+    this.authRepository,
   });
 
   @override
@@ -47,7 +49,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (_formKey.currentState?.validate() ?? false) {
       setState(() => _isSaving = true);
       try {
-        await AuthRepositoryImpl().updatePerfilMe(
+        await (widget.authRepository ?? AuthRepositoryImpl()).updatePerfilMe(
           nombreCompleto: _nameController.text.trim(),
           correo: _emailController.text.trim(),
         );

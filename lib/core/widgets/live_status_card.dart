@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 
-/// Tarjeta informativa sobre transporte metropolitano en vivo.
+/// Tarjeta informativa sobre la consulta de transporte metropolitano.
+///
+/// BusTrack no rastrea unidades mediante GPS ni ofrece información en tiempo
+/// real: únicamente consulta rutas, paradas, horarios y tarifas.
 class LiveStatusCard extends StatelessWidget {
   final String title;
   final String description;
@@ -10,10 +13,10 @@ class LiveStatusCard extends StatelessWidget {
 
   const LiveStatusCard({
     super.key,
-    this.title = 'Transporte en Vivo',
+    this.title = 'Consulta de Transporte',
     this.description =
-        'Monitoreo de frecuencias, paradas y transbordos en tiempo real para 24 líneas metropolitanas.',
-    this.statusText = 'EN SERVICIO',
+        'Consulta rutas, paradas, horarios y tarifas de la red de transporte metropolitano. Sin rastreo GPS de unidades.',
+    this.statusText = 'DISPONIBLE',
   });
 
   @override

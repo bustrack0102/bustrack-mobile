@@ -22,7 +22,8 @@ class SplashScreen extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Indicador superior de versión
+              // Indicador superior de canal de distribución (sin versión
+              // comercial inventada; el versionado técnico vive en pubspec).
               Align(
                 alignment: Alignment.topRight,
                 child: Container(
@@ -33,7 +34,7 @@ class SplashScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: const Text(
-                    'V2.0 OFICIAL',
+                    'VERSIÓN MÓVIL',
                     style: TextStyle(
                       color: AppColors.secondary,
                       fontSize: 10,

@@ -48,31 +48,35 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
           ),
         ],
       ),
-      child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          initiallyExpanded: initiallyExpanded,
-          tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          leading: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: iconColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            initiallyExpanded: initiallyExpanded,
+            tilePadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            leading: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: iconColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: iconColor, size: 22),
             ),
-            child: Icon(icon, color: iconColor, size: 22),
+            title: Text(
+              title,
+              style: AppTypography.titleMedium.copyWith(fontSize: 15),
+            ),
+            subtitle: Text(
+              subtitle,
+              style: AppTypography.bodySmall.copyWith(fontSize: 12),
+            ),
+            childrenPadding:
+                const EdgeInsets.only(left: 16, right: 16, bottom: 16),
+            children: children,
           ),
-          title: Text(
-            title,
-            style: AppTypography.titleMedium.copyWith(fontSize: 15),
-          ),
-          subtitle: Text(
-            subtitle,
-            style: AppTypography.bodySmall.copyWith(fontSize: 12),
-          ),
-          childrenPadding:
-              const EdgeInsets.only(left: 16, right: 16, bottom: 16),
-          children: children,
         ),
       ),
     );

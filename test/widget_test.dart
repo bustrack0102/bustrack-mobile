@@ -19,7 +19,8 @@ void main() {
 
       expect(find.byType(SplashScreen), findsOneWidget);
       expect(find.text('Comenzar'), findsOneWidget);
-      expect(find.text('V2.0 OFICIAL'), findsOneWidget);
+      expect(find.text('VERSIÓN MÓVIL'), findsOneWidget);
+      expect(find.text('V2.0 OFICIAL'), findsNothing);
     });
 
     testWidgets('2. SplashScreen navega a Login al presionar Comenzar',

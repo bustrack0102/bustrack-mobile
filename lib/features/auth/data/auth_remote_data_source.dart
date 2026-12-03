@@ -4,7 +4,12 @@ import 'models/user_model.dart';
 
 /// Fuente de datos remota para el módulo de Autenticación con Azure REST API.
 class AuthRemoteDataSource {
-  final ApiClient _apiClient = ApiClient();
+  final ApiClient _apiClient;
+
+  /// [apiClient] permite inyectar un cliente con transporte simulado en
+  /// pruebas automatizadas; en producción se usa el singleton real.
+  AuthRemoteDataSource({ApiClient? apiClient})
+      : _apiClient = apiClient ?? ApiClient();
 
   /// Inicia sesión en la API de Azure.
   Future<AuthResponseModel> login({

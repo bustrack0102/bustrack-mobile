@@ -9,10 +9,12 @@ import 'features/auth/presentation/screens/register_screen.dart';
 import 'features/auth/presentation/screens/reset_password_screen.dart';
 import 'features/demo/presentation/screens/demo_shell_screen.dart';
 import 'features/home/presentation/screens/main_shell_screen.dart';
+import 'features/notifications/data/push_notification_service.dart';
 import 'features/splash/presentation/screens/splash_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await PushNotificationService().initialize();
   runApp(const BusTrackApp());
 }
 

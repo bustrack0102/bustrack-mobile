@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../discover/presentation/screens/discover_screen.dart';
 import '../../../history/presentation/screens/trip_history_screen.dart';
+import '../../../notifications/data/push_notification_service.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
 import '../../../routes/presentation/screens/explore_routes_screen.dart';
 
@@ -23,6 +26,70 @@ class MainShellScreen extends StatefulWidget {
 
 class _MainShellScreenState extends State<MainShellScreen> {
   int _selectedIndex = 0;
+  StreamSubscription<PushMessage>? _foregroundSubscription;
+  StreamSubscription<PushMessage>? _openedSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    final push = PushNotificationService();
+    _foregroundSubscription =
+        push.foregroundMessages.listen(_showForegroundMessage);
+    _openedSubscription = push.openedMessages.listen(_showOpenedMessage);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final pending = push.takePendingOpenedMessage();
+      if (pending != null) _showOpenedMessage(pending);
+    });
+  }
+
+  @override
+  void dispose() {
+    _foregroundSubscription?.cancel();
+    _openedSubscription?.cancel();
+    super.dispose();
+  }
+
+  void _showForegroundMessage(PushMessage message) {
+    if (!mounted) return;
+    final title = message.title;
+    final body = message.body;
+    if ((title == null || title.isEmpty) && (body == null || body.isEmpty)) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          [if (title != null && title.isNotEmpty) title, body ?? '']
+              .where((part) => part.isNotEmpty)
+              .join(' · '),
+        ),
+      ),
+    );
+  }
+
+  void _showOpenedMessage(PushMessage message) {
+    if (!mounted) return;
+    final title = message.title;
+    final body = message.body;
+    if ((title == null || title.isEmpty) && (body == null || body.isEmpty)) {
+      return;
+    }
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          title == null || title.isEmpty ? 'Notificación BusTrack' : title,
+        ),
+        content: Text(body ?? ''),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
+    );
+  }
 
   void _goToExplore() => setState(() => _selectedIndex = 0);
 

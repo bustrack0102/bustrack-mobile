@@ -93,8 +93,10 @@ class _SensorStatusCardState extends State<SensorStatusCard> {
                     children: [
                       Text('Acelerómetro & ML',
                           style: AppTypography.titleSmall),
-                      Text('Detección de patrones de viaje',
-                          style: AppTypography.labelSmall),
+                      Text(
+                        'Sensor físico del dispositivo',
+                        style: AppTypography.labelSmall,
+                      ),
                     ],
                   ),
                 ],
@@ -159,10 +161,20 @@ class _SensorStatusCardState extends State<SensorStatusCard> {
               style: AppTypography.bodySmall.copyWith(fontSize: 11),
             ),
           ] else ...[
+            if (_service.sensorError != null) ...[
+              Text(
+                _service.sensorError!,
+                style: AppTypography.bodySmall.copyWith(
+                  fontSize: 11,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(height: 6),
+            ],
             Text(
               hasConsent
                   ? 'Sensor pausado. Activa el interruptor para clasificar patrones durante el viaje.'
-                  : 'Requiere consentimiento explícito para procesar muestras triaxiales con Machine Learning.',
+                  : 'Requiere consentimiento explícito para procesar muestras triaxiales del sensor físico con Machine Learning.',
               style: AppTypography.bodySmall.copyWith(fontSize: 11),
             ),
           ],

@@ -95,6 +95,7 @@ class ParadaModel {
   });
 
   factory ParadaModel.fromJson(Map<String, dynamic> json) {
+    final distanciaKm = jsonDouble(json, 'distanciaAproximadaKm');
     return ParadaModel(
       id: jsonStringAny(json, const ['id', 'paradaId']) ?? '',
       codigo: jsonString(json, 'codigo'),
@@ -104,8 +105,12 @@ class ParadaModel {
       esTerminal: jsonBool(json, 'esTerminal'),
       latitud: jsonDouble(json, 'latitud') ?? 0.0,
       longitud: jsonDouble(json, 'longitud') ?? 0.0,
-      distanciaMetros: jsonDouble(json, 'distanciaMetros'),
-      orden: jsonIntAny(json, const ['orden', 'secuencia', 'posicion']),
+      distanciaMetros: jsonDouble(json, 'distanciaMetros') ??
+          (distanciaKm != null ? distanciaKm * 1000 : null),
+      orden: jsonIntAny(
+        json,
+        const ['orden', 'ordenSecuencia', 'secuencia', 'posicion'],
+      ),
       esAccesible: jsonBoolAny(json, const ['esAccesible', 'accesible']),
     );
   }
@@ -151,11 +156,20 @@ class RutaApiModel {
       medioTransporte: jsonNestedName(json, 'medioTransporte') ??
           jsonString(json, 'medioTransporteNombre'),
       paradaOrigenNombre: jsonNestedName(json, 'paradaOrigen') ??
+          jsonNestedName(json, 'paradaSubida') ??
           jsonString(json, 'paradaOrigenNombre'),
       paradaDestinoNombre: jsonNestedName(json, 'paradaDestino') ??
+          jsonNestedName(json, 'paradaBajada') ??
           jsonString(json, 'paradaDestinoNombre'),
-      totalParadas:
-          jsonIntAny(json, const ['totalParadas', 'totalParadasRuta']) ?? 0,
+      totalParadas: jsonIntAny(
+            json,
+            const [
+              'totalParadas',
+              'totalParadasRuta',
+              'cantidadParadasTramo',
+            ],
+          ) ??
+          0,
       tarifaBaseMxn: jsonDoubleAny(
             json,
             const ['tarifaBaseMxn', 'tarifaAproximadaMxn'],
@@ -163,9 +177,16 @@ class RutaApiModel {
           0.0,
       tiempoEstimadoMin: jsonDoubleAny(
         json,
-        const ['tiempoEstimadoMin', 'tiempoTotalEstimadoMin'],
+        const [
+          'tiempoEstimadoMin',
+          'tiempoTotalEstimadoMin',
+          'duracionEstimadaMin',
+        ],
       ),
-      distanciaTotalKm: jsonDouble(json, 'distanciaTotalKm'),
+      distanciaTotalKm: jsonDoubleAny(
+        json,
+        const ['distanciaTotalKm', 'distanciaRutaKm'],
+      ),
     );
   }
 }

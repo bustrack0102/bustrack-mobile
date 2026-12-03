@@ -172,3 +172,11 @@ Los endpoints fueron probados después de la corrección:
   - **Estado:** Validado localmente con `flutter pub get`, `dart format --output=none --set-exit-if-changed .`, `flutter analyze` (0 issues), `flutter test` (71/71) y `flutter test --coverage` (36.63%, `LF=5678`, `LH=2080`). `flutter build appbundle --release` requiere secretos de firma configurados en CI (`android/key.properties` ausente en local).
   - **Riesgos:** Ninguno; no se modificaron contratos, dependencias ni reglas de calidad/seguridad.
   - **Relación con otros repositorios:** Sin cambios en otros repositorios ni en infraestructura Azure.
+
+- **2026-12-03 (Fase 2/3/4/5 de la auditoría integral):**
+  - **Acelerómetro real:** `AccelerometerService` usa `sensors_plus` (`accelerometerEventStream`, 5 Hz), mantiene consentimiento explícito/revocable, detiene la captura al revocar, expone error cuando no hay sensor, aplica muestreo y envía muestras reales a `POST /api/v1/sensores/lotes` con `TimestampRelativoMs` calculado. La clasificación local se etiqueta como candidata y nunca como parada oficial confirmada. `sensor_status_card` muestra "Sensor físico del dispositivo" y el error de sensor.
+  - **Push FCM:** Nuevo `PushNotificationService` con Firebase Core/Messaging, configuración por `--dart-define` (sin secretos versionados), permiso Android 13, obtención/rotación de token, registro en `/api/v1/dispositivos`, limpieza en logout/eliminación de cuenta, mensajes en primer plano y apertura desde notificación. `MainShellScreen` muestra los mensajes. La API elimina dispositivos con token `UNREGISTERED`/`INVALID_ARGUMENT`.
+  - **Proximidad:** `StopProximityService` compara la ubicación del teléfono con coordenadas reales de paradas, alerta una sola vez por parada (250 m) con nombre, distancia y minutos caminando; no asume GPS de unidades.
+  - **Auth E2E:** `tool/auth_e2e_smoke.dart` y `docs/auth-e2e-test-environment.md`; bloqueado por inexistencia de entorno de pruebas y prohibición de usuarios ficticios en producción.
+  - **Firma:** guard de firma release verificado; no se generó AAB por ausencia de keystore/secretos. Documentado en `docs/android-release-signing.md`.
+  - **Verificación:** `dart format`, `flutter analyze` (0 issues), `flutter test` (83/83), `flutter build apk --debug` correcto. `docs/push-notifications-fcm.md` documenta la validación física pendiente.

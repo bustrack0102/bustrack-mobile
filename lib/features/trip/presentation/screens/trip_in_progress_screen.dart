@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/map/location_service.dart';
@@ -17,6 +19,7 @@ import '../../../history/domain/models/journey_record.dart';
 import '../../../routes/domain/models/route_stop.dart';
 import '../../../routes/domain/models/transport_route.dart';
 import '../../../sensors/presentation/widgets/sensor_status_card.dart';
+import '../../domain/stop_proximity_service.dart';
 
 /// Pantalla 8 – Viaje en curso.
 ///
@@ -49,6 +52,8 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
   String? _locationMessage;
   bool _isRequestingLocation = false;
   late int _currentStopIndex;
+  final StopProximityService _proximityService = StopProximityService();
+  Timer? _proximityTimer;
 
   List<RouteStop> get _stops => widget.route.orderedStops;
 
@@ -71,6 +76,7 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
 
   @override
   void dispose() {
+    _proximityTimer?.cancel();
     _mapController.dispose();
     super.dispose();
   }
@@ -186,7 +192,53 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
 
     if (result.isGranted) {
       _fitRoute();
+      _startProximityTracking();
     }
+  }
+
+  /// Inicia la vigilancia de proximidad basada en la ubicación del teléfono.
+  ///
+  /// Se consulta cada 30 s solo mientras esta pantalla está visible. No hay
+  /// ubicación en segundo plano ni se asume GPS de la unidad de transporte.
+  void _startProximityTracking() {
+    _proximityTimer?.cancel();
+    _evaluateProximity();
+    _proximityTimer = Timer.periodic(const Duration(seconds: 30), (_) async {
+      if (!mounted) return;
+      final result = await _locationService.requestCurrentPosition();
+      if (!mounted || !result.isGranted) return;
+      setState(() => _userLocation = result.position);
+      _evaluateProximity();
+    });
+  }
+
+  void _evaluateProximity() {
+    final location = _userLocation;
+    if (location == null) return;
+
+    final currentOrder = _nextStop?.order ?? 0;
+    final upcoming = _stops
+        .where((stop) => stop.order >= currentOrder)
+        .toList(growable: false);
+    final alert = _proximityService.evaluate(location, upcoming);
+    if (alert == null || !mounted) return;
+
+    final scheduled =
+        alert.stop.id == _nextStop?.id ? widget.route.nextArrivalMinutes : null;
+    final scheduledLabel = scheduled == null
+        ? ''
+        : ' Autobús programado en ~$scheduled min (no es tiempo real).';
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 6),
+        content: Text(
+          'Estás a ${alert.distanceLabel} de ${alert.stop.name} '
+          '(≈${alert.walkingMinutes} min caminando).$scheduledLabel',
+        ),
+      ),
+    );
   }
 
   Future<void> _finishTrip() async {
@@ -204,6 +256,8 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
     if (confirmed != true || !mounted) return;
 
     _historyService.completeJourney(_journey.id);
+    _proximityTimer?.cancel();
+    _proximityTimer = null;
 
     await showDialog<void>(
       context: context,

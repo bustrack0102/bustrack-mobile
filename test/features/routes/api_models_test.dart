@@ -70,6 +70,66 @@ void main() {
       expect(parada.orden, isNull);
       expect(parada.esAccesible, isFalse);
     });
+
+    test('acepta OrdenSecuencia del documento interno', () {
+      final parada = ParadaModel.fromJson(const {
+        'id': 'p4',
+        'nombre': 'Terminal',
+        'latitud': 19.4,
+        'longitud': -99.1,
+        'OrdenSecuencia': 12,
+      });
+      expect(parada.orden, 12);
+    });
+
+    test('convierte DistanciaAproximadaKm de paradas cercanas a metros', () {
+      final parada = ParadaModel.fromJson(const {
+        'Id': 'p5',
+        'Nombre': 'Zócalo',
+        'Latitud': 19.43,
+        'Longitud': -99.13,
+        'DistanciaAproximadaKm': 0.37,
+      });
+      expect(parada.distanciaMetros, closeTo(370, 0.001));
+    });
+  });
+
+  group('RutaApiModel', () {
+    test('parsea alternativa de /rutas/buscar (PascalCase)', () {
+      final ruta = RutaApiModel.fromJson(const {
+        'RutaId': 'f0121cd1-e33e-5ce4-a74b-52a66fbdb9ec',
+        'Codigo': '1',
+        'NombreRuta': 'L01a07-1 indios verdes - el caminero',
+        'Empresa': {'Id': 'e1', 'Nombre': 'Metrobus', 'Calificacion': 0},
+        'MedioTransporte': 'Autobús',
+        'ParadaSubida': 'Indios Verdes L1',
+        'ParadaBajada': 'El Caminero',
+        'CantidadParadasTramo': 46,
+        'TiempoEstimadoMin': 99,
+        'TarifaAproximadaMxn': 0,
+      });
+      expect(ruta.id, 'f0121cd1-e33e-5ce4-a74b-52a66fbdb9ec');
+      expect(ruta.nombre, 'L01a07-1 indios verdes - el caminero');
+      expect(ruta.empresaNombre, 'Metrobus');
+      expect(ruta.paradaOrigenNombre, 'Indios Verdes L1');
+      expect(ruta.paradaDestinoNombre, 'El Caminero');
+      expect(ruta.totalParadas, 46);
+      expect(ruta.tiempoEstimadoMin, 99);
+    });
+
+    test('parsea detalle con TiempoTotalEstimadoMin y DistanciaTotalKm', () {
+      final ruta = RutaApiModel.fromJson(const {
+        'Id': 'r1',
+        'Codigo': '1',
+        'Nombre': 'Indios Verdes - El Caminero',
+        'TiempoTotalEstimadoMin': 89,
+        'DistanciaTotalKm': 27.8,
+        'Empresa': {'Nombre': 'Metrobús'},
+      });
+      expect(ruta.tiempoEstimadoMin, 89);
+      expect(ruta.distanciaTotalKm, 27.8);
+      expect(ruta.empresaNombre, 'Metrobús');
+    });
   });
 
   group('GeometriaRutaModel', () {

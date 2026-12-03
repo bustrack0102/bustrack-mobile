@@ -18,6 +18,7 @@ class SecureStorageService {
   static const String _keyUserName = 'user_name';
   static const String _keyUserEmail = 'user_email';
   static const String _keyUserRole = 'user_role';
+  static const String _keyDeviceRegistrationId = 'device_registration_id';
 
   /// Guarda los tokens de acceso y renovación devueltos por Azure Backend.
   Future<void> saveTokens({
@@ -89,6 +90,21 @@ class SecureStorageService {
   Future<bool> hasActiveSession() async {
     final token = await getAccessToken();
     return token != null && token.isNotEmpty;
+  }
+
+  /// Guarda el identificador del dispositivo registrado para Push en la API.
+  Future<void> saveDeviceRegistrationId(String id) async {
+    await _storage.write(key: _keyDeviceRegistrationId, value: id);
+  }
+
+  /// Recupera el identificador del dispositivo Push registrado.
+  Future<String?> getDeviceRegistrationId() async {
+    return await _storage.read(key: _keyDeviceRegistrationId);
+  }
+
+  /// Elimina el identificador del dispositivo Push registrado.
+  Future<void> clearDeviceRegistrationId() async {
+    await _storage.delete(key: _keyDeviceRegistrationId);
   }
 
   /// Elimina de forma limpia los tokens y datos del usuario al cerrar sesión.

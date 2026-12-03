@@ -186,7 +186,7 @@ Nunca intentes subir un AAB firmado con otra clave sin completar el reinicio en 
 ## 12. Compatibilidad con Google Play
 
 - `applicationId`: `com.bustrackapp` (estable, no cambiar).
-- `versionCode` y `versionName` provienen de `pubspec.yaml` (`version: 1.0.0+1`).
+- `versionCode` y `versionName` provienen de `pubspec.yaml` (`version: 1.1.0+6`).
   Incrementa `versionCode` en cada envío sin reiniciar la numeración.
 - `minSdk`/`targetSdk` provienen de los valores de Flutter. `targetSdk` debe cumplir el
   nivel de API mínimo vigente exigido por Google Play; verifícalo antes de cada publicación.
@@ -198,3 +198,17 @@ Nunca intentes subir un AAB firmado con otra clave sin completar el reinicio en 
 - Registrar los cuatro GitHub Secrets.
 - Ejecutar el workflow y confirmar que el artefacto descargado pasa `jarsigner -verify`
   antes de subirlo a Play Console.
+
+## 14. Estado verificado en este repositorio
+
+- `applicationId` y `namespace` se mantienen en `com.bustrackapp`.
+- `android/app/build.gradle.kts` lee la firma desde variables de entorno
+  (`ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+  `ANDROID_KEY_PASSWORD`) o desde `android/key.properties` (no versionado).
+- Si se solicita una tarea `release` sin firma válida, Gradle aborta con un
+  mensaje explícito antes de compilar.
+- En este entorno **no** hay keystore ni secretos, por lo que no se generó un
+  AAB release. No se inventaron credenciales.
+- Build Debug verificado: `flutter build apk --debug` genera
+  `build/app/outputs/flutter-apk/app-debug.apk`.
+

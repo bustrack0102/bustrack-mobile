@@ -95,26 +95,75 @@ class AzureCatalogRemoteDataSource {
     return [];
   }
 
-  /// Obtiene el catálogo de rutas con filtros opcionales.
+  /// Obtiene el catálogo completo de rutas con filtros opcionales.
+  ///
+  /// La API pagina por defecto a 20 elementos (`pagina`/`tamanoPagina`, tope
+  /// 100). Aquí se recorren todas las páginas para no truncar el catálogo
+  /// (439 rutas en producción) y, si se recibe [q], se filtra en cliente
+  /// porque `GET /rutas` no admite búsqueda de texto.
   Future<List<RutaApiModel>> getRutas({String? empresaId, String? q}) async {
-    final response = await _apiClient.get(
-      ApiConfig.rutas,
-      queryParameters: {
-        if (empresaId != null && empresaId.isNotEmpty) 'empresaId': empresaId,
-        if (q != null && q.isNotEmpty) 'q': q,
-        'activa': true,
-      },
-    );
+    const pageSize = 100;
 
-    if (response.data is Map && response.data['items'] is List) {
-      final list = response.data['items'] as List;
-      return list.map((e) => RutaApiModel.fromJson(e)).toList();
-    } else if (response.data is List) {
-      final list = response.data as List;
-      return list.map((e) => RutaApiModel.fromJson(e)).toList();
+    Future<(List<RutaApiModel>, int?)> fetchPage(int page) async {
+      final response = await _apiClient.get(
+        ApiConfig.rutas,
+        queryParameters: {
+          if (empresaId != null && empresaId.isNotEmpty) 'empresaId': empresaId,
+          'activa': true,
+          'pagina': page,
+          'tamanoPagina': pageSize,
+        },
+      );
+      final items = _parseList(
+        response.data,
+        const ['items', 'rutas'],
+        RutaApiModel.fromJson,
+      );
+      final total = response.data is Map
+          ? jsonInt(response.data as Map<String, dynamic>, 'totalRegistros')
+          : null;
+      return (items, total);
     }
-    return [];
+
+    final first = await fetchPage(1);
+    final all = <RutaApiModel>[...first.$1];
+    final total = first.$2;
+
+    if (first.$1.length == pageSize) {
+      final totalPages = total == null ? 1 : (total / pageSize).ceil();
+      if (totalPages > 1) {
+        final rest = await Future.wait([
+          for (var page = 2; page <= totalPages; page++) fetchPage(page),
+        ]);
+        for (final page in rest) {
+          all.addAll(page.$1);
+        }
+      }
+    }
+
+    final term = q?.trim() ?? '';
+    if (term.isEmpty) return all;
+
+    final normalized = _normalize(term);
+    return all
+        .where((r) =>
+            _normalize(r.nombre).contains(normalized) ||
+            _normalize(r.codigo).contains(normalized) ||
+            _normalize(r.empresaNombre ?? '').contains(normalized) ||
+            _normalize(r.paradaOrigenNombre ?? '').contains(normalized) ||
+            _normalize(r.paradaDestinoNombre ?? '').contains(normalized))
+        .toList();
   }
+
+  static String _normalize(String value) => value
+      .toLowerCase()
+      .replaceAll(RegExp('[áàäâã]'), 'a')
+      .replaceAll(RegExp('[éèëê]'), 'e')
+      .replaceAll(RegExp('[íìïî]'), 'i')
+      .replaceAll(RegExp('[óòöôõ]'), 'o')
+      .replaceAll(RegExp('[úùüû]'), 'u')
+      .replaceAll('ñ', 'n')
+      .trim();
 
   /// Busca alternativas de rutas entre una parada de origen y una parada de destino.
   Future<List<RutaApiModel>> buscarRutas({
@@ -129,22 +178,26 @@ class AzureCatalogRemoteDataSource {
       },
     );
 
-    if (response.data is Map && response.data['alternativas'] is List) {
-      final list = response.data['alternativas'] as List;
-      return list.map((e) => RutaApiModel.fromJson(e)).toList();
-    }
-    return [];
+    // La API responde con `Alternativas` (PascalCase): usar el parser
+    // tolerante para no devolver siempre una lista vacía.
+    return _parseList(
+      response.data,
+      const ['alternativas', 'items'],
+      RutaApiModel.fromJson,
+    );
   }
 
   /// Obtiene la lista de paradas en orden secuencial para una ruta específica.
   Future<List<ParadaModel>> getParadasDeRuta(String rutaId) async {
     final response = await _apiClient.get('${ApiConfig.rutas}/$rutaId/paradas');
 
-    if (response.data is List) {
-      final list = response.data as List;
-      return list.map((e) => ParadaModel.fromJson(e)).toList();
-    }
-    return [];
+    // La API envuelve la secuencia en `{rutaId, rutaNombre, totalParadas,
+    // paradas:[...]}`. Se admite también una lista directa por compatibilidad.
+    return _parseList(
+      response.data,
+      const ['paradas', 'items'],
+      ParadaModel.fromJson,
+    );
   }
 
   /// Obtiene la geometría cartográfica GeoJSON de una ruta para dibujarla en el mapa.
@@ -200,8 +253,11 @@ class AzureCatalogRemoteDataSource {
       final response = await _apiClient.get(ApiConfig.destinosCategorias);
       if (response.data is List) {
         return (response.data as List)
-            .map((e) =>
-                (e is Map ? e['categoria']?.toString() : e.toString()) ?? '')
+            .map((e) {
+              final map = asJsonMap(e);
+              if (map != null) return jsonString(map, 'categoria') ?? '';
+              return e.toString();
+            })
             .where((s) => s.isNotEmpty)
             .toList();
       }

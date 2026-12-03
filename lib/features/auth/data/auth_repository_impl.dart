@@ -1,4 +1,5 @@
 import '../../../core/storage/secure_storage_service.dart';
+import '../../notifications/data/push_notification_service.dart';
 import '../domain/auth_repository.dart';
 import 'auth_remote_data_source.dart';
 import 'models/user_model.dart';
@@ -42,6 +43,7 @@ class AuthRepositoryImpl implements AuthRepository {
       role: user.rol,
     );
 
+    await _registerPushDevice();
     return user;
   }
 
@@ -80,11 +82,17 @@ class AuthRepositoryImpl implements AuthRepository {
       role: user.rol,
     );
 
+    await _registerPushDevice();
     return user;
   }
 
   @override
   Future<void> logout() async {
+    try {
+      await PushNotificationService().unregisterCurrentDevice();
+    } catch (_) {
+      // La desvinculación Push nunca debe impedir el cierre de sesión local.
+    }
     try {
       final refreshToken = await _storage.getRefreshToken();
       if (refreshToken != null && refreshToken.isNotEmpty) {
@@ -153,10 +161,23 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<void> deleteCuentaMe({required String passwordConfirmacion}) async {
     try {
+      await PushNotificationService().unregisterCurrentDevice();
+    } catch (_) {
+      // La desvinculación Push nunca debe impedir la eliminación de cuenta.
+    }
+    try {
       await _remoteDataSource.deleteCuentaMe(
           passwordConfirmacion: passwordConfirmacion);
     } finally {
       await _storage.clearSession();
+    }
+  }
+
+  Future<void> _registerPushDevice() async {
+    try {
+      await PushNotificationService().registerCurrentDevice();
+    } catch (_) {
+      // El Push es opcional: un fallo de Firebase/red no bloquea el login.
     }
   }
 

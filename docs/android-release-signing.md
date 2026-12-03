@@ -105,15 +105,29 @@ Pasos que ejecuta:
 2. `flutter pub get`
 3. `flutter analyze`
 4. `flutter test`
-5. Recuperación y validación de la keystore y el alias.
-6. `flutter build appbundle --release`
-7. Verificación de existencia del AAB.
-8. `jarsigner -verify` y comparación de la huella SHA-256 del certificado del AAB con la
+5. Configuración de caché de Gradle (`gradle/actions/setup-gradle`).
+6. Recuperación y validación de la keystore y el alias.
+7. `flutter build appbundle --release` mediante `scripts/build_aab_with_retry.sh`.
+8. Verificación de existencia del AAB.
+9. `jarsigner -verify` y comparación de la huella SHA-256 del certificado del AAB con la
    de la Upload Key.
-9. Publicación del artefacto.
-10. Limpieza de credenciales temporales (`if: always()`).
+10. Publicación del artefacto.
+11. Limpieza de credenciales temporales (`if: always()`).
 
 Si falta un secret o la firma no coincide, el job falla y **no** publica el artefacto.
+
+### Reintentos ante HTTP 429
+
+El paso de compilación usa `scripts/build_aab_with_retry.sh`:
+
+- Máximo 3 intentos, sin reintentos infinitos.
+- Espera progresiva de 30 s y 60 s entre intentos.
+- Solo reintenta errores transitorios de red o rate limiting (HTTP 429, timeouts,
+  5xx de repositorios).
+- Conserva la salida original de Gradle y no reintenta errores de firma,
+  configuración o compilación.
+- La caché oficial de Gradle reduce las descargas repetidas de Maven Central y
+  Gradle Plugin Portal entre ejecuciones.
 
 ## 7. Descargar el AAB
 

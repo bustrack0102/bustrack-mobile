@@ -370,7 +370,12 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
                 ),
                 child: ListView(
                   controller: scrollController,
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    8,
+                    20,
+                    24 + MediaQuery.paddingOf(context).bottom,
+                  ),
                   children: [
                     Center(
                       child: Container(

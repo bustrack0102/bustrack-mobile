@@ -86,11 +86,14 @@ android {
             if (releaseSigningConfigured) {
                 signingConfig = signingConfigs.getByName("release")
             }
-            // Si no hay firma configurada, la validación anterior aborta la build Release.
-            // Flutter compila con AOT nativo a código máquina en release.
-            // Para R8 en Flutter sin plugins nativos complejos:
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // Habilita R8 (minificación, ofuscación DEX y eliminación de recursos)
+            // en builds Release para optimizar el tamaño y cumplir con Play Console.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }

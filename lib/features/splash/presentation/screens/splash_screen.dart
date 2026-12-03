@@ -70,6 +70,8 @@ class SplashScreen extends StatelessWidget {
                       child: Image.asset(
                         'assets/images/logo.png',
                         fit: BoxFit.contain,
+                        cacheWidth: 260,
+                        cacheHeight: 260,
                         errorBuilder: (context, error, stackTrace) => Container(
                           decoration: BoxDecoration(
                             color: AppColors.primary,

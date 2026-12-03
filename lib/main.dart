@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'core/network/session_events.dart';
 import 'core/theme/app_theme.dart';
@@ -10,10 +11,20 @@ import 'features/auth/presentation/screens/reset_password_screen.dart';
 import 'features/demo/presentation/screens/demo_shell_screen.dart';
 import 'features/home/presentation/screens/main_shell_screen.dart';
 import 'features/notifications/data/push_notification_service.dart';
+import 'features/sensors/domain/services/accelerometer_service.dart';
 import 'features/splash/presentation/screens/splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.dark,
+      systemNavigationBarIconBrightness: Brightness.dark,
+    ),
+  );
   await PushNotificationService().initialize();
   runApp(const BusTrackApp());
 }
@@ -74,6 +85,7 @@ class _BusTrackNavigationCoordinatorState
   void _onSessionExpired() {
     if (!mounted) return;
     if (_currentScreen == AppScreenState.login) return;
+    AccelerometerService().revokeConsent();
     _isDemoMode = false;
     _navigateTo(AppScreenState.login);
     ScaffoldMessenger.of(context).showSnackBar(

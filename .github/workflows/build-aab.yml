@@ -11,6 +11,13 @@ on:
 permissions:
   contents: read
 
+# Evita compilaciones AAB simultáneas sobre la misma referencia. Si llegan
+# varios pushes seguidos, solo la ejecución más reciente continúa y no se
+# multiplican las descargas de dependencias.
+concurrency:
+  group: build-aab-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build release AAB
@@ -36,6 +43,16 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+
+      # Acción oficial de Gradle: restaura/guarda Gradle User Home (dependencias,
+      # wrapper y artefactos transformados) y deduplica entradas entre ejecuciones.
+      # La versión coincide con android/gradle/wrapper/gradle-wrapper.properties.
+      - name: Configurar caché de Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.5.0'
+          cache-read-only: false
+          cache-cleanup: on-success
 
       - name: Ejecutar flutter doctor
         run: flutter doctor -v
@@ -88,8 +105,10 @@ jobs:
 
           echo "Credenciales de firma preparadas (valores no mostrados en el log)."
 
-      - name: Compilar AAB (release)
-        run: flutter build appbundle --release
+      - name: Compilar AAB (release, reintentos acotados)
+        env:
+          MAX_ATTEMPTS: '3'
+        run: bash scripts/build_aab_with_retry.sh
 
       - name: Verificar AAB y su firma
         env:
@@ -143,6 +162,15 @@ jobs:
           path: build/app/outputs/bundle/release/app-release.aab
           retention-days: 90
           if-no-files-found: error
+
+      - name: Publicar mapping R8 como artefacto
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-mapping-${{ github.run_number }}
+          path: build/app/outputs/mapping/release/mapping.txt
+          retention-days: 90
+          if-no-files-found: warn
 
       - name: Limpiar archivos temporales de firma
         if: always()

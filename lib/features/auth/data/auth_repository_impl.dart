@@ -1,5 +1,6 @@
 import '../../../core/storage/secure_storage_service.dart';
 import '../../notifications/data/push_notification_service.dart';
+import '../../sensors/domain/services/accelerometer_service.dart';
 import '../domain/auth_repository.dart';
 import 'auth_remote_data_source.dart';
 import 'models/user_model.dart';
@@ -88,6 +89,7 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<void> logout() async {
+    AccelerometerService().revokeConsent();
     try {
       await PushNotificationService().unregisterCurrentDevice();
     } catch (_) {
@@ -160,6 +162,7 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<void> deleteCuentaMe({required String passwordConfirmacion}) async {
+    AccelerometerService().revokeConsent();
     try {
       await PushNotificationService().unregisterCurrentDevice();
     } catch (_) {

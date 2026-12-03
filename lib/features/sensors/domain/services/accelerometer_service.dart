@@ -109,6 +109,7 @@ class AccelerometerService extends ChangeNotifier {
     _samplesBuffer.clear();
 
     try {
+      _subscription?.cancel();
       _subscription = _streamFactory().listen(
         _onAccelerometerEvent,
         onError: (Object error, StackTrace stackTrace) => _onSensorError(),

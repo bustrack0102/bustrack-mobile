@@ -1,18 +1,15 @@
-# Reglas ProGuard / R8 para BusTrack Mobile (Release)
-# OWASP MASVS-RES-1 y MASVS-CODE-2: Ofuscación y protección de código
+# Reglas R8 / ProGuard mínimas para BusTrack Mobile.
+# Los plugins de AndroidX, Firebase, Play Services y Flutter incluyen sus
+# propias reglas consumer-proguard. Solo se conservan los puntos de entrada
+# estrictamente necesarios para evitar romper reflexión sin desactivar ofuscación.
 
-# Conservar clases de Flutter y sus plugins
--keep class io.flutter.** { *; }
--keep class io.flutter.plugins.** { *; }
--keep class com.bustrackapp.** { *; }
-
-# Mantener anotaciones necesarias
--keepattributes *Annotation*
+# Atributos útiles para desofuscar stack traces mediante mapping.txt en Play Console.
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
 
-# Prevenir eliminación de constructores requeridos por reflection
--keepclassmembers class * {
-    void set*(***);
-    *** get*();
-}
+# Punto de entrada declarado en AndroidManifest.xml
+-keep class com.bustrackapp.MainActivity { *; }
+
+# Anotaciones opcionales referenciadas por bibliotecas de terceros en compile-time
+-dontwarn javax.annotation.**
+-dontwarn com.google.errorprone.annotations.**

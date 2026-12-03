@@ -28,7 +28,7 @@ class MapControllerService {
     if (!_isReady) return;
 
     final validPoints = points
-        .where((point) => point.isValid)
+        .where((point) => point.isUsable)
         .map((p) => p.toLatLng())
         .toList();
     if (validPoints.isEmpty) return;

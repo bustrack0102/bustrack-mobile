@@ -16,19 +16,25 @@ import '../../../feedback/presentation/screens/rate_contribute_screen.dart';
 import '../../../history/domain/journey_history_service.dart';
 import '../../../trip/presentation/screens/trip_in_progress_screen.dart';
 import '../../data/azure_catalog_remote_data_source.dart';
+import '../../data/azure_route_repository.dart';
 import '../../data/models/api_models.dart';
 import '../../domain/models/route_stop.dart';
 import '../../domain/models/transport_route.dart';
+import '../../domain/repositories/route_repository.dart';
 
 /// Pantalla 7 – Detalle de ruta.
 class RouteDetailScreen extends StatefulWidget {
   final TransportRoute route;
+  final RouteRepository? repository;
+  final AzureCatalogRemoteDataSource? catalog;
   final JourneyHistoryService? historyService;
   final LocationService? locationService;
 
   const RouteDetailScreen({
     super.key,
     required this.route,
+    this.repository,
+    this.catalog,
     this.historyService,
     this.locationService,
   });
@@ -39,7 +45,14 @@ class RouteDetailScreen extends StatefulWidget {
 
 class _RouteDetailScreenState extends State<RouteDetailScreen> {
   final MapControllerService _mapController = MapControllerService();
-  final AzureCatalogRemoteDataSource _catalog = AzureCatalogRemoteDataSource();
+  late final AzureCatalogRemoteDataSource _catalog;
+  late final RouteRepository _repository;
+
+  /// Ruta con paradas y geometría cargadas desde la API. Se inicializa con el
+  /// resumen recibido y se reemplaza por el detalle real.
+  late TransportRoute _route;
+  bool _isLoadingDetail = false;
+  String? _detailError;
 
   String? _paradaSubidaId;
   String? _paradaBajadaId;
@@ -51,13 +64,60 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _route = widget.route;
+    _catalog = widget.catalog ?? AzureCatalogRemoteDataSource();
+    _repository = widget.repository ?? AzureRouteRepository();
     _consultarProximaSalida();
+    _loadRouteDetail();
+  }
+
+  /// Recupera paradas y geometría reales de la ruta seleccionada.
+  ///
+  /// El catálogo entrega solo el resumen; sin este paso el mapa queda vacío y
+  /// el inicio de viaje se bloqueaba por no haber paradas.
+  Future<void> _loadRouteDetail() async {
+    final base = widget.route;
+    if (base.isDemo) return;
+    if (base.orderedStops.isNotEmpty && base.hasRegisteredGeometry) return;
+    if (base.id.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _detailError = 'La ruta no tiene un identificador válido.';
+        });
+      }
+      return;
+    }
+
+    setState(() {
+      _isLoadingDetail = true;
+      _detailError = null;
+    });
+
+    TransportRoute? detail;
+    try {
+      detail = await _repository.getRouteById(base.id);
+    } catch (_) {
+      detail = null;
+    }
+    if (!mounted) return;
+
+    setState(() {
+      _isLoadingDetail = false;
+      if (detail != null) {
+        _route = detail;
+      } else {
+        _detailError =
+            'No se pudieron cargar las paradas y la geometría de esta ruta.';
+      }
+    });
+
+    if (detail != null) _fitRoute();
   }
 
   Future<void> _consultarProximaSalida() async {
-    if (widget.route.isDemo) return;
+    if (_route.isDemo) return;
     try {
-      final data = await _catalog.getProximaSalida(rutaId: widget.route.id);
+      final data = await _catalog.getProximaSalida(rutaId: _route.id);
       if (mounted) {
         setState(() {
           _proximaSalidaData = data;
@@ -85,7 +145,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
     try {
       final resultado = await _catalog.calcularTarifa(
-        rutaId: widget.route.id,
+        rutaId: _route.id,
         paradaSubidaId: subida,
         paradaBajadaId: bajada,
       );
@@ -107,7 +167,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   }
 
   List<AppMapMarker> _buildMarkers() {
-    final route = widget.route;
+    final route = _route;
     final ordered = route.orderedStops;
     final markers = <AppMapMarker>[];
 
@@ -139,7 +199,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _mapController.fitPoints(
-        widget.route.polylinePoints,
+        _route.polylinePoints,
         padding: const EdgeInsets.all(52),
       );
     });
@@ -203,7 +263,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                 _InfoRow(
                   icon: Icons.route_rounded,
                   label:
-                      'Parada ${stop.order} de ${widget.route.orderedStops.length}',
+                      'Parada ${stop.order} de ${_route.orderedStops.length}',
                 ),
                 if (stop.reference != null)
                   _InfoRow(
@@ -233,7 +293,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => RateContributeScreen(
-                          route: widget.route,
+                          route: _route,
                           initialStopName: stop.name,
                         ),
                       ),
@@ -252,7 +312,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => TripInProgressScreen(
-          route: widget.route,
+          route: _route,
           historyService: widget.historyService,
           locationService: widget.locationService,
         ),
@@ -396,7 +456,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final route = widget.route;
+    final route = _route;
 
     return Scaffold(
       appBar: AppBar(
@@ -472,6 +532,38 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                         ],
                       ),
                     ),
+                    if (_isLoadingDetail)
+                      Positioned(
+                        top: 12,
+                        left: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceWhite,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: AppColors.inputBorder),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                width: 14,
+                                height: 14,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                              SizedBox(width: 8),
+                              Text(
+                                'Cargando recorrido…',
+                                style: AppTypography.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -545,7 +637,16 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                             ),
                         ],
                       ),
-                      if (!route.hasRegisteredGeometry) ...[
+                      if (_detailError != null) ...[
+                        const SizedBox(height: 14),
+                        _NoticeCard(
+                          icon: Icons.cloud_off_rounded,
+                          text: _detailError!,
+                        ),
+                      ],
+                      if (!_isLoadingDetail &&
+                          _detailError == null &&
+                          !route.hasRegisteredGeometry) ...[
                         const SizedBox(height: 14),
                         const _NoticeCard(
                           icon: Icons.alt_route_rounded,
@@ -608,7 +709,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
         child: AppPrimaryButton(
           text: 'Comenzar recorrido',
           icon: Icons.play_arrow_rounded,
-          onPressed: route.orderedStops.isEmpty ? null : _startTrip,
+          // El viaje se puede iniciar con la ruta seleccionada aunque la API
+          // aún no entregue paradas: la ubicación y los sensores son opcionales.
+          onPressed: _route.id.isEmpty ? null : _startTrip,
         ),
       ),
     );

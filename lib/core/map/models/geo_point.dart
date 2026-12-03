@@ -15,6 +15,12 @@ class GeoPoint {
       longitude >= -180 &&
       longitude <= 180;
 
+  /// Coordenada utilizable en el mapa.
+  ///
+  /// Además del rango geográfico, descarta `(0, 0)`, valor centinela que
+  /// algunos documentos usan cuando no tienen coordenadas registradas.
+  bool get isUsable => isValid && (latitude != 0 || longitude != 0);
+
   LatLng toLatLng() => LatLng(latitude, longitude);
 
   factory GeoPoint.fromLatLng(LatLng value) =>

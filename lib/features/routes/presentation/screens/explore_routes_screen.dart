@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/map/location_service.dart';
@@ -52,6 +54,7 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
   List<TransportRoute> _routes = const [];
   TransportRoute? _selectedRoute;
   TransportMode? _selectedMode;
+  String? _detailLoadingId;
   GeoPoint? _userLocation;
   bool _isLoading = true;
   String? _errorMessage;
@@ -129,6 +132,13 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
         );
       }
 
+      // El catálogo solo trae el resumen: cargar paradas y geometría reales
+      // de la ruta seleccionada antes de dibujarla y de registrar la búsqueda.
+      final selected = _selectedRoute;
+      if (selected != null) {
+        await _loadRouteDetail(selected, fitMap: false);
+      }
+
       if (recordSearch) {
         _historyService.recordSearch(
           origin: _originController.text,
@@ -170,7 +180,53 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
 
   void _selectRoute(TransportRoute route) {
     setState(() => _selectedRoute = route);
-    _fitSelectedRoute();
+    // Si el resumen aún no tiene paradas/geometría, hidratarlas desde la API
+    // antes de ajustar la cámara. La ruta seleccionada conserva su id real.
+    unawaited(_loadRouteDetail(route));
+  }
+
+  /// Carga paradas y geometría de [route] y sustituye el resumen en la lista.
+  Future<void> _loadRouteDetail(
+    TransportRoute route, {
+    bool fitMap = true,
+  }) async {
+    if (route.isDemo || route.id.isEmpty) {
+      if (fitMap) _fitSelectedRoute();
+      return;
+    }
+    if (route.orderedStops.isNotEmpty || route.hasRegisteredGeometry) {
+      if (fitMap) _fitSelectedRoute();
+      return;
+    }
+
+    final id = route.id;
+    setState(() => _detailLoadingId = id);
+
+    TransportRoute? detail;
+    try {
+      detail = await _repository.getRouteById(id);
+    } catch (_) {
+      detail = null;
+    }
+    if (!mounted) return;
+
+    final resolved = detail;
+    final index = _routes.indexWhere((candidate) => candidate.id == id);
+    setState(() {
+      if (resolved != null) {
+        if (index >= 0) {
+          _routes = [..._routes]..[index] = resolved;
+        }
+        if (_selectedRoute?.id == id) {
+          _selectedRoute = resolved;
+        }
+      }
+      if (_detailLoadingId == id) _detailLoadingId = null;
+    });
+
+    if (fitMap && resolved != null && _selectedRoute?.id == id) {
+      _fitSelectedRoute();
+    }
   }
 
   void _swapLocations() {
@@ -216,6 +272,7 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
       MaterialPageRoute<void>(
         builder: (_) => RouteDetailScreen(
           route: route,
+          repository: _repository,
           historyService: _historyService,
           locationService: _locationService,
         ),

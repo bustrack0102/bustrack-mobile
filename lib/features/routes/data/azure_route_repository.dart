@@ -66,17 +66,24 @@ class AzureRouteRepository implements RouteRepository {
 
   @override
   Future<TransportRoute?> getRouteById(String id) async {
-    // Propaga la excepción si la API falla: la UI mostrará el estado de error.
-    final results = await Future.wait([
-      _remoteDataSource.getParadasDeRuta(id),
-      _remoteDataSource.getGeometriaRuta(id),
-      _getRutasCached(),
+    // Paradas, geometría y detalle son datos complementarios: si uno falla,
+    // la ruta seleccionada sigue siendo válida y la UI informa lo que falta.
+    final results = await Future.wait<Object?>([
+      _safeParadas(id),
+      _safeGeometria(id),
+      _safeRutasCached(),
+      _safeRutaDetalle(id),
     ]);
     final apiParadas = results[0] as List<ParadaModel>;
     final apiGeometria = results[1] as GeometriaRutaModel?;
     final apiRutas = results[2] as List<RutaApiModel>;
+    final apiDetalle = results[3] as RutaApiModel?;
 
-    final match = apiRutas.where((r) => r.id == id).firstOrNull;
+    // Preferir el catálogo; si la ruta viene de alternativas y no está en la
+    // página cacheada, consultar el detalle real de la API.
+    RutaApiModel? match = apiRutas.where((r) => r.id == id).firstOrNull;
+    match ??= apiDetalle;
+
     if (match == null) {
       // La API está disponible pero la ruta no existe: no inventar datos.
       return null;
@@ -84,13 +91,50 @@ class AzureRouteRepository implements RouteRepository {
 
     final stopsDomain = _mapParadasDeRuta(apiParadas);
     List<GeoPoint>? geometry;
-    if (apiGeometria != null && apiGeometria.coordenadasLineString.isNotEmpty) {
-      geometry = apiGeometria.coordenadasLineString
+    if (apiGeometria != null) {
+      // `coordenadasLineString` ya viene como [lat, lng] tras convertir el
+      // GeoJSON [lng, lat]. Se descartan puntos fuera de rango o (0, 0).
+      final points = apiGeometria.coordenadasLineString
+          .where((c) => c.length >= 2)
           .map((c) => GeoPoint(c[0], c[1]))
+          .where((point) => point.isUsable)
           .toList();
+      if (points.length >= 2) geometry = points;
     }
 
     return mapRutaApiToDomain(match, stops: stopsDomain, geometry: geometry);
+  }
+
+  Future<List<ParadaModel>> _safeParadas(String id) async {
+    try {
+      return await _remoteDataSource.getParadasDeRuta(id);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<GeometriaRutaModel?> _safeGeometria(String id) async {
+    try {
+      return await _remoteDataSource.getGeometriaRuta(id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<RutaApiModel>> _safeRutasCached() async {
+    try {
+      return await _getRutasCached();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<RutaApiModel?> _safeRutaDetalle(String id) async {
+    try {
+      return await _remoteDataSource.getRutaDetalle(id);
+    } catch (_) {
+      return null;
+    }
   }
 
   @override

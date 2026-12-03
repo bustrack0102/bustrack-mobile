@@ -187,6 +187,19 @@ class AzureCatalogRemoteDataSource {
     );
   }
 
+  /// Obtiene el detalle de una ruta por identificador.
+  ///
+  /// Se usa como respaldo cuando la ruta seleccionada proviene de
+  /// `/rutas/buscar` y no está en la página de catálogo ya descargada. No
+  /// inventa datos: si la API no devuelve la ruta, retorna `null`.
+  Future<RutaApiModel?> getRutaDetalle(String rutaId) async {
+    final response = await _apiClient.get('${ApiConfig.rutas}/$rutaId');
+    final map = asJsonMap(response.data);
+    if (map == null) return null;
+    final ruta = RutaApiModel.fromJson(map);
+    return ruta.id.isEmpty ? null : ruta;
+  }
+
   /// Obtiene la lista de paradas en orden secuencial para una ruta específica.
   Future<List<ParadaModel>> getParadasDeRuta(String rutaId) async {
     final response = await _apiClient.get('${ApiConfig.rutas}/$rutaId/paradas');

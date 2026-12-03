@@ -1,6 +1,6 @@
 # Memoria técnica — BusTrack Mobile
 
-> Registro vivo. No se borra historial. Última actualización: 2026-11-30.
+> Registro vivo. No se borra historial. Última actualización: 2026-12-03.
 
 ## 1. Diagnóstico crítico: HTTP 500 en consultas a Azure Cosmos DB for MongoDB vCore
 
@@ -91,23 +91,6 @@ Después de la investigación, la causa raíz fue identificada como **excepcione
 - Cuando falla una query, se retorna `Builders<T>.Filter.Empty` (filtro vacío) en lugar de lanzar excepción
 - Esto hace que el controller retorne `200 OK con lista vacía` en lugar de `500 Error Interno`
 
-<<<<<<< HEAD
-- **2026-12-01:** eliminación completa de obligatoriedad de verificación de correo electrónico en registro y login.
-  - **Decisión:** Retirar `EmailVerificationScreen`, `EmailVerifiedScreen`, las rutas y métodos `verificarCorreo`/`reenviarVerificacion` en `ApiConfig`, `AuthInterceptor`, `AuthRemoteDataSource`, `AuthRepository` y `AuthRepositoryImpl`, y actualizar `BusTrackNavigationCoordinator` (`lib/main.dart`) para que tras un registro exitoso (`RegisterScreen.onRegisterSuccess`) el usuario ingrese directamente a `AppScreenState.mainShell` con los tokens ya almacenados de forma segura.
-  - **Motivo:** Alinear la app móvil con el backend `bustrack-api`, permitiendo acceso inmediato tras el registro y login sin bloqueos ni envíos de correo de confirmación.
-  - **Archivos afectados:** `lib/main.dart`, `lib/core/config/api_config.dart`, `lib/core/network/auth_interceptor.dart`, `lib/features/auth/domain/auth_repository.dart`, `lib/features/auth/data/{auth_remote_data_source.dart, auth_repository_impl.dart}`, eliminación de `lib/features/auth/presentation/screens/{email_verification_screen.dart, email_verified_screen.dart}`, `test/widget_test.dart`, `Memoria.md`.
-  - **Estado:** Actualizado y validado con `flutter analyze` y `flutter test`.
-  - **Riesgos:** Ninguno; se preservan `FlutterSecureStorage`, refresh token, logout, recuperación de contraseña y Modo Demo intactos.
-  - **Relación con otros repos:** Alineado con `bustrack-api-main` (`POST /api/v1/auth/registro` y `POST /api/v1/auth/login`).
-
-- **2026-11-25:** consolidación de la documentación integral de desarrollo para la Tesina General.
-  - **Decisión:** Crear `docs/documentacion-desarrollo-bustrack.md` con la configuración inicial, arquitectura, reglas de código, seguridad y privacidad, calidad y CI/CD, construcción de producción, historial de versiones, integración con la API, sistema de diseño, procedimientos operativos y alcance entregado. El documento se redacta en tono de entrega funcional: unifica la paleta y los timeouts con los valores canónicos del código, presenta las capacidades implementadas por módulo y describe las líneas de evolución como siguientes iteraciones, manteniendo precisión sobre la adquisición desacoplada de las muestras del acelerómetro.
-  - **Motivo:** Contar con un documento único, verificable y honesto que sirva como base documental de la tesina y evite declarar como terminado lo que aún es parcial o pendiente.
-  - **Archivos afectados:** `docs/documentacion-desarrollo-bustrack.md` (nuevo), `Memoria.md`.
-  - **Estado:** Documento creado a partir del código y de la documentación viva del repositorio; no modifica código ni contratos.
-  - **Riesgos:** El documento debe mantenerse sincronizado con `Memoria.md`, `specs/` y el código; las líneas de evolución deben registrarse al completarse.
-  - **Relación con otros repos:** Sin cambios en contratos; describe el consumo de la API central (`bustrack-api`) y los servicios internos de ML/GenAI sin acceso directo.
-=======
 **En `RutasController.cs` y `EmpresasController.cs`**:
 - Validación de parámetros de query antes de pasar al repositorio
 - Manejo de `null` o parámetros no válidos
@@ -152,7 +135,22 @@ Los endpoints fueron probados después de la corrección:
 
 ---
 *Esta entrada fue añadida tras la investigación y corrección del problema HTTP 500 en consultas a Azure Cosmos DB for MongoDB vCore. Los detalles técnicos y decisiones de corrección se documentan para mantener la trazabilidad en Memoria.md.*
->>>>>>> 4cccb8c81283fae8e72c7cb9a0fadf90eba374e1
+
+- **2026-12-01:** eliminación completa de obligatoriedad de verificación de correo electrónico en registro y login.
+  - **Decisión:** Retirar `EmailVerificationScreen`, `EmailVerifiedScreen`, las rutas y métodos `verificarCorreo`/`reenviarVerificacion` en `ApiConfig`, `AuthInterceptor`, `AuthRemoteDataSource`, `AuthRepository` y `AuthRepositoryImpl`, y actualizar `BusTrackNavigationCoordinator` (`lib/main.dart`) para que tras un registro exitoso (`RegisterScreen.onRegisterSuccess`) el usuario ingrese directamente a `AppScreenState.mainShell` con los tokens ya almacenados de forma segura.
+  - **Motivo:** Alinear la app móvil con el backend `bustrack-api`, permitiendo acceso inmediato tras el registro y login sin bloqueos ni envíos de correo de confirmación.
+  - **Archivos afectados:** `lib/main.dart`, `lib/core/config/api_config.dart`, `lib/core/network/auth_interceptor.dart`, `lib/features/auth/domain/auth_repository.dart`, `lib/features/auth/data/{auth_remote_data_source.dart, auth_repository_impl.dart}`, eliminación de `lib/features/auth/presentation/screens/{email_verification_screen.dart, email_verified_screen.dart}`, `test/widget_test.dart`, `Memoria.md`.
+  - **Estado:** Actualizado y validado con `flutter analyze` y `flutter test`.
+  - **Riesgos:** Ninguno; se preservan `FlutterSecureStorage`, refresh token, logout, recuperación de contraseña y Modo Demo intactos.
+  - **Relación con otros repos:** Alineado con `bustrack-api-main` (`POST /api/v1/auth/registro` y `POST /api/v1/auth/login`).
+
+- **2026-11-25:** consolidación de la documentación integral de desarrollo para la Tesina General.
+  - **Decisión:** Crear `docs/documentacion-desarrollo-bustrack.md` con la configuración inicial, arquitectura, reglas de código, seguridad y privacidad, calidad y CI/CD, construcción de producción, historial de versiones, integración con la API, sistema de diseño, procedimientos operativos y alcance entregado. El documento se redacta en tono de entrega funcional: unifica la paleta y los timeouts con los valores canónicos del código, presenta las capacidades implementadas por módulo y describe las líneas de evolución como siguientes iteraciones, manteniendo precisión sobre la adquisición desacoplada de las muestras del acelerómetro.
+  - **Motivo:** Contar con un documento único, verificable y honesto que sirva como base documental de la tesina y evite declarar como terminado lo que aún es parcial o pendiente.
+  - **Archivos afectados:** `docs/documentacion-desarrollo-bustrack.md` (nuevo), `Memoria.md`.
+  - **Estado:** Documento creado a partir del código y de la documentación viva del repositorio; no modifica código ni contratos.
+  - **Riesgos:** El documento debe mantenerse sincronizado con `Memoria.md`, `specs/` y el código; las líneas de evolución deben registrarse al completarse.
+  - **Relación con otros repos:** Sin cambios en contratos; describe el consumo de la API central (`bustrack-api`) y los servicios internos de ML/GenAI sin acceso directo.
 
 - **2026-12-01 (Incremento de `versionCode` para Google Play Console):**
   - **Decisión:** Incrementar la versión en `pubspec.yaml` de `1.1.0+5` a `1.1.0+6` (`versionCode = 6`, `versionName = 1.1.0`).
@@ -196,3 +194,11 @@ Los endpoints fueron probados después de la corrección:
   - **Estado:** Validado localmente con `flutter pub get`, `dart format`, `flutter analyze`, `flutter test` y `flutter build apk --debug`; la compilación `bundleRelease` en CI (`Build AAB`) verificará la generación del AAB firmado y `mapping.txt`.
   - **Riesgos:** Ninguno en funcionalidad; las advertencias de Google Play Console sobre memoria y Edge-to-Edge requieren re-evaluación tras subir la nueva versión.
   - **Relación con otros repositorios:** Sin cambios en `bustrack-api`, Azure, Cosmos DB ni Firebase.
+
+- **2026-12-03 (Corrección integral del flujo de rutas, geometría del mapa e inicio de viaje):**
+  - **Diagnóstico:** `AzureRouteRepository.getRoutes()` mapea el catálogo a `TransportRoute` con `stops: []` y `geometry: []` porque `GET /api/v1/rutas` solo devuelve el resumen. Ni `ExploreRoutesScreen` ni `RouteDetailScreen` invocaban `getRouteById`, por lo que el mapa dibujaba una polilínea vacía, no había marcadores de paradas y el botón "Comenzar recorrido" quedaba deshabilitado por `orderedStops.isEmpty`. La selección conservaba el id real, pero nunca se hidrataba con paradas ni geometría.
+  - **Correcciones:** (1) `ExploreRoutesScreen` carga el detalle real (`getRouteById`) al seleccionar una ruta y tras la búsqueda inicial; sustituye el resumen conservando el id y solo entonces ajusta la cámara. (2) `RouteDetailScreen` recibe el repositorio, hidrata paradas/geometría al abrirse, muestra estado de carga/error y usa la ruta detallada para mapa, tarifas, paradas y viaje. (3) El botón de inicio se habilita con la ruta seleccionada aunque la API no entregue paradas; ubicación y sensores siguen siendo opcionales. (4) `AzureRouteRepository` tolera fallos parciales de paradas/geometría y usa `GET /rutas/{id}` como respaldo cuando la ruta viene de alternativas. (5) Se valida la geometría GeoJSON `[lng, lat]` → `GeoPoint(lat, lng)`, se descartan coordenadas fuera de rango y el centinela `(0, 0)`, y se filtran puntos inválidos antes de dibujar.
+  - **Archivos afectados:** `lib/features/routes/data/azure_catalog_remote_data_source.dart`, `lib/features/routes/data/azure_route_repository.dart`, `lib/features/routes/presentation/screens/explore_routes_screen.dart`, `lib/features/routes/presentation/screens/route_detail_screen.dart`, `lib/core/map/models/geo_point.dart`, `lib/core/map/models/app_route_polyline.dart`, `lib/core/map/map_view.dart`, `lib/core/map/map_controller_service.dart`, `lib/features/routes/domain/models/route_stop.dart`, `lib/features/routes/domain/models/transport_route.dart`, `pubspec.yaml`, `Memoria.md`.
+  - **Estado:** Implementado. No se modificaron datos importados, `BusTrackDB_Import`, secretos, firewall ni configuración de Azure; tampoco se alteraron acelerómetro, notificaciones ni proximidad.
+  - **Versionamiento:** `1.1.2+8` → `1.1.3+9` (`versionName = 1.1.3`, `versionCode = 9`), conservando `com.bustrackapp` y la firma existente.
+  - **Riesgos y pendientes:** Validación física en dispositivo/emulador del recorrido completo (buscar → seleccionar → mapa → iniciar → finalizar); algunas rutas pueden no tener geometría oficial y se dibujan solo con paradas ordenadas, mostrando un aviso informativo.

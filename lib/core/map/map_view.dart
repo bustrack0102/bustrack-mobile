@@ -36,7 +36,7 @@ class AppMapView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final center = initialCenter ?? MapConfig.defaultCenter;
-    final validFitPoints = fitPoints.where((point) => point.isValid).toList();
+    final validFitPoints = fitPoints.where((point) => point.isUsable).toList();
 
     return FlutterMap(
       mapController: controllerService?.controller,
@@ -74,6 +74,7 @@ class AppMapView extends StatelessWidget {
                 .map(
                   (polyline) => Polyline(
                     points: polyline.points
+                        .where((point) => point.isUsable)
                         .map((point) => point.toLatLng())
                         .toList(),
                     strokeWidth: polyline.strokeWidth,
@@ -87,7 +88,7 @@ class AppMapView extends StatelessWidget {
         if (markers.isNotEmpty)
           MarkerLayer(
             markers: markers
-                .where((marker) => marker.point.isValid)
+                .where((marker) => marker.point.isUsable)
                 .map(
                   (marker) => Marker(
                     point: marker.point.toLatLng(),

@@ -102,7 +102,7 @@ class TransportRoute {
   /// Puntos para dibujar la polilínea. Usa la geometría de la API si existe.
   List<GeoPoint> get polylinePoints {
     if (geometry.length >= 2) {
-      return geometry.where((point) => point.isValid).toList();
+      return geometry.where((point) => point.isUsable).toList();
     }
     return orderedStops
         .where((stop) => stop.hasValidCoordinates)

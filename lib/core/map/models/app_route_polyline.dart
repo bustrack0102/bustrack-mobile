@@ -16,6 +16,8 @@ class AppRoutePolyline {
     this.strokeWidth = 5.0,
   });
 
+  /// Hay al menos dos puntos utilizables; los inválidos se descartan al
+  /// construir la capa para no romper el recorrido completo.
   bool get hasValidPoints =>
-      points.length >= 2 && points.every((point) => point.isValid);
+      points.where((point) => point.isUsable).length >= 2;
 }

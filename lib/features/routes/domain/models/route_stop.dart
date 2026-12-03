@@ -20,7 +20,7 @@ class RouteStop {
     this.address,
   });
 
-  bool get hasValidCoordinates => location.isValid;
+  bool get hasValidCoordinates => location.isUsable;
 
   double? get latitude => location.latitude;
   double? get longitude => location.longitude;

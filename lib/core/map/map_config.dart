@@ -24,10 +24,25 @@ class MapConfig {
 
   static const double minZoom = 3.0;
   static const double maxZoom = 18.0;
-  static const double defaultZoom = 12.5;
+  static const double defaultZoom = 8.0;
 
-  /// Centro neutro de demostración. Los datos reales provienen de la API.
-  static const GeoPoint defaultCenter = GeoPoint(25.6866, -100.3161);
+  /// Vista general de la zona de cobertura: Ciudad de México e Hidalgo.
+  ///
+  /// Es una referencia geográfica neutral, no una parada ni la ubicación del
+  /// dispositivo. Comprende aproximadamente:
+  /// - Latitud 18.90 (sur de CDMX) a 21.05 (norte de Hidalgo).
+  /// - Longitud -100.00 (poniente de Hidalgo) a -97.70 (oriente de Hidalgo).
+  static const GeoPoint coverageSouthWest = GeoPoint(18.90, -100.00);
+  static const GeoPoint coverageNorthEast = GeoPoint(21.05, -97.70);
+
+  /// Esquinas que delimitan la cobertura para `CameraFit.bounds`.
+  static const List<GeoPoint> coverageBoundsCorners = [
+    coverageSouthWest,
+    coverageNorthEast,
+  ];
+
+  /// Centro neutro de la vista general de CDMX e Hidalgo.
+  static const GeoPoint defaultCenter = GeoPoint(19.98, -98.85);
 
   static const String demoNotice =
       'Datos de demostración. Las rutas, paradas y coordenadas reales deben '

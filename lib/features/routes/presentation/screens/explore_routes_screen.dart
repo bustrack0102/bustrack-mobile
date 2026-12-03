@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/map/location_service.dart';
+import '../../../../core/map/map_config.dart';
 import '../../../../core/map/map_controller_service.dart';
 import '../../../../core/map/map_view.dart';
 import '../../../../core/map/models/app_map_marker.dart';
@@ -62,7 +63,9 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
     _historyService = widget.historyService ?? JourneyHistoryService.instance;
     _locationService =
         widget.locationService ?? const GeolocatorLocationService();
-    _loadRoutes();
+    // La carga inicial no debe centrar el mapa en una ruta arbitraria:
+    // se conserva la vista general de CDMX e Hidalgo.
+    _loadRoutes(fitMap: false);
   }
 
   @override
@@ -73,7 +76,10 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
     super.dispose();
   }
 
-  Future<void> _loadRoutes({bool recordSearch = false}) async {
+  Future<void> _loadRoutes({
+    bool recordSearch = false,
+    bool fitMap = true,
+  }) async {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -133,7 +139,11 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
         );
       }
 
-      _fitSelectedRoute(padding: const EdgeInsets.fromLTRB(48, 280, 48, 220));
+      if (fitMap) {
+        _fitSelectedRoute(
+          padding: const EdgeInsets.fromLTRB(48, 280, 48, 220),
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -277,6 +287,9 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
           Positioned.fill(
             child: AppMapView(
               controllerService: _mapController,
+              // Vista inicial neutral que abarca CDMX e Hidalgo. No depende
+              // de permisos GPS ni de una parada o ruta arbitraria.
+              fitPoints: MapConfig.coverageBoundsCorners,
               markers: selectedRoute == null
                   ? const []
                   : _buildMarkers(selectedRoute),
@@ -289,9 +302,6 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
                         color: AppColors.primary,
                       ),
                     ],
-              onMapReady: () => _fitSelectedRoute(
-                padding: const EdgeInsets.fromLTRB(48, 280, 48, 220),
-              ),
               onMarkerTap: (marker) {
                 if (marker.kind == AppMapMarkerKind.userLocation) return;
                 final route = _selectedRoute;

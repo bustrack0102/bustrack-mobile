@@ -16,7 +16,11 @@ Configuración central en `lib/core/map/map_config.dart`:
 - URL de tiles: `https://tile.openstreetmap.org/{z}/{x}/{y}.png`.
 - `userAgentPackageName = com.bustrackapp`.
 - Atribución OSM obligatoria (el widget la muestra por defecto).
-- Centro y zoom iniciales de Monterrey.
+- Vista general inicial de la zona de cobertura CDMX e Hidalgo
+  (`defaultCenter = 19.98, -98.85`, `defaultZoom = 8.0`).
+- `coverageSouthWest = 18.90, -100.00` y
+  `coverageNorthEast = 21.05, -97.70`, usados con `CameraFit.bounds` para
+  encuadrar ambas regiones al abrir la pantalla Explorar.
 - `demoNotice`: texto reutilizable que aclara que los datos mostrados son de demostración.
 
 ## 2. Dependencias
@@ -63,6 +67,10 @@ usa `MainShellScreen` después de iniciar sesión o entrar en modo demo.
 
 Flujo: Explorar → Detalle → Viaje en curso; Detalle → Calificar y contribuir;
 Historial / Perfil como destinos del shell inferior.
+
+Al abrir Explorar por primera vez, el mapa encuadra la cobertura CDMX–Hidalgo y
+no se recentra en la primera ruta cargada. El ajuste a una ruta ocurre cuando el
+usuario la selecciona, busca o pulsa "Centrar ruta".
 
 ## 5. Consentimiento y privacidad
 

@@ -180,3 +180,11 @@ Los endpoints fueron probados después de la corrección:
   - **Auth E2E:** `tool/auth_e2e_smoke.dart` y `docs/auth-e2e-test-environment.md`; bloqueado por inexistencia de entorno de pruebas y prohibición de usuarios ficticios en producción.
   - **Firma:** guard de firma release verificado; no se generó AAB por ausencia de keystore/secretos. Documentado en `docs/android-release-signing.md`.
   - **Verificación:** `dart format`, `flutter analyze` (0 issues), `flutter test` (83/83), `flutter build apk --debug` correcto. `docs/push-notifications-fcm.md` documenta la validación física pendiente.
+
+- **2026-12-03 (Vista inicial del mapa CDMX–Hidalgo y versionamiento):**
+  - **Decisión:** Cambiar la vista inicial de la pantalla Explorar para encuadrar la zona de cobertura de Ciudad de México e Hidalgo mediante `CameraFit.bounds`, con centro neutro `19.98, -98.85`, límites `18.90, -100.00` / `21.05, -97.70` y zoom de referencia `8.0`. La carga inicial ya no ajusta la cámara a la primera ruta (antes se centraba en Monterrey, `25.6866, -100.3161`, y luego en una ruta arbitraria).
+  - **Motivo:** La vista inicial no correspondía a la zona de cobertura real del servicio. El ajuste automático a la primera ruta impedía ver el panorama CDMX–Hidalgo.
+  - **Archivos afectados:** `lib/core/map/map_config.dart`, `lib/features/routes/presentation/screens/explore_routes_screen.dart`, `test/core/map/map_config_test.dart`, `docs/map-integration.md`, `pubspec.yaml`, `Memoria.md`.
+  - **Estado:** Implementado. Rutas, paradas, geometrías, marcadores, búsqueda, autocompletado, GPS, sensores y FCM se mantienen sin cambios. Versión `1.1.1+7` (anterior `1.1.0+6`).
+  - **Riesgos:** La vista general incluye también parte del Estado de México, necesario para abarcar ambas regiones; no se modifican coordenadas de paradas ni contratos de API.
+  - **Relación con otros repositorios:** Sin cambios en API, Azure, Firebase, `BusTrackDB_Import` ni Google Play.

@@ -232,10 +232,9 @@ class AzureCatalogRemoteDataSource {
         if (lon != null) 'lon': lon,
         if (radioKm != null) 'radioKm': radioKm,
       };
-      if (bbox != null &&
-          bbox.isNotEmpty &&
-          !params.containsKey('minLat')) {
-        final parts = bbox.split(',').map((e) => double.tryParse(e.trim())).toList();
+      if (bbox != null && bbox.isNotEmpty && !params.containsKey('minLat')) {
+        final parts =
+            bbox.split(',').map((e) => double.tryParse(e.trim())).toList();
         if (parts.length == 4 && parts.every((v) => v != null)) {
           params['minLng'] = parts[0];
           params['minLat'] = parts[1];

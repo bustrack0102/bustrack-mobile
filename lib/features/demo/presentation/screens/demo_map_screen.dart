@@ -238,6 +238,34 @@ class _DemoMapScreenState extends State<DemoMapScreen> {
             ),
           ),
 
+          // Controles de zoom y centrado del mapa
+          Positioned(
+            right: 16,
+            bottom: 118,
+            child: Column(
+              children: [
+                _DemoMapControlButton(
+                  icon: Icons.add_rounded,
+                  tooltip: 'Acercar',
+                  onPressed: _mapController.zoomIn,
+                ),
+                const SizedBox(height: 8),
+                _DemoMapControlButton(
+                  icon: Icons.remove_rounded,
+                  tooltip: 'Alejar',
+                  onPressed: _mapController.zoomOut,
+                ),
+                const SizedBox(height: 8),
+                _DemoMapControlButton(
+                  icon: Icons.center_focus_strong_rounded,
+                  tooltip: 'Centrar ruta',
+                  onPressed: () =>
+                      _mapController.centerOnPoints(route.polyline),
+                ),
+              ],
+            ),
+          ),
+
           // Tarjeta inferior flotante de la ruta seleccionada
           Positioned(
             left: 16,
@@ -306,6 +334,32 @@ class _DemoMapScreenState extends State<DemoMapScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _DemoMapControlButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  const _DemoMapControlButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surfaceWhite,
+      shape: const CircleBorder(),
+      elevation: 3,
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: Icon(icon, color: AppColors.neutralDark, size: 20),
       ),
     );
   }

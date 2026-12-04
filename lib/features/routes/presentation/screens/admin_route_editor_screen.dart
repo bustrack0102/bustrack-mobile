@@ -19,11 +19,13 @@ import '../../domain/models/transport_route.dart';
 class AdminRouteEditorScreen extends StatefulWidget {
   final TransportRoute? initialRoute;
   final VoidCallback? onSaved;
+  final AzureCatalogRemoteDataSource? catalogSource;
 
   const AdminRouteEditorScreen({
     super.key,
     this.initialRoute,
     this.onSaved,
+    this.catalogSource,
   });
 
   @override
@@ -32,8 +34,8 @@ class AdminRouteEditorScreen extends StatefulWidget {
 
 class _AdminRouteEditorScreenState extends State<AdminRouteEditorScreen> {
   final MapControllerService _mapController = MapControllerService();
-  final AzureCatalogRemoteDataSource _catalogSource =
-      AzureCatalogRemoteDataSource();
+  late final AzureCatalogRemoteDataSource _catalogSource =
+      widget.catalogSource ?? AzureCatalogRemoteDataSource();
 
   final _formKey = GlobalKey<FormState>();
   final _codeController = TextEditingController();
@@ -87,16 +89,18 @@ class _AdminRouteEditorScreenState extends State<AdminRouteEditorScreen> {
     if (mounted) setState(() => _isLoading = false);
   }
 
-  void _addStopAtCenter() {
-    const center = MapConfig.defaultCenter;
+  void _addStopAtPoint(GeoPoint point, {bool offsetFallback = false}) {
     final newOrder = _stops.length + 1;
+    final targetPoint = offsetFallback
+        ? GeoPoint(
+            point.latitude + (newOrder * 0.003),
+            point.longitude + (newOrder * 0.003),
+          )
+        : point;
     final newStop = RouteStop(
       id: 'temp-stop-${DateTime.now().millisecondsSinceEpoch}',
       name: 'Nueva Parada #$newOrder',
-      location: GeoPoint(
-        center.latitude + (newOrder * 0.003),
-        center.longitude + (newOrder * 0.003),
-      ),
+      location: targetPoint,
       order: newOrder,
       address: 'Coordenadas seleccionadas',
     );
@@ -108,6 +112,13 @@ class _AdminRouteEditorScreenState extends State<AdminRouteEditorScreen> {
         duration: const Duration(seconds: 2),
       ),
     );
+  }
+
+  void _addStopAtCenter() {
+    final center = _mapController.isReady
+        ? _mapController.currentCenter
+        : MapConfig.defaultCenter;
+    _addStopAtPoint(center, offsetFallback: !_mapController.isReady);
   }
 
   void _removeStop(int index) {
@@ -296,8 +307,15 @@ class _AdminRouteEditorScreenState extends State<AdminRouteEditorScreen> {
                               ? validPoints.first
                               : MapConfig.defaultCenter,
                           initialZoom: 13.0,
+                          fitPoints: validPoints,
                           markers: _buildMarkers(),
                           polylines: [polyline],
+                          onMapTap: _addStopAtPoint,
+                          onMapReady: () {
+                            if (validPoints.length >= 2) {
+                              _mapController.fitPoints(validPoints);
+                            }
+                          },
                         ),
                         Positioned(
                           right: 12,

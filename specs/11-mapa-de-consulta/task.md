@@ -24,12 +24,12 @@
 
 ### [x] T02. Definir integración
 
-- Mapas.
-- Marcadores.
+- Mapas (`google_maps_flutter`).
+- Marcadores, polilíneas, cámara y vista principal map-first.
 
-**Archivos:** `lib/core/map/**`, `lib/features/routes/presentation/screens/explore_routes_screen.dart`, `lib/features/routes/presentation/screens/route_detail_screen.dart`
+**Archivos:** `lib/core/map/**`, `lib/features/routes/presentation/screens/explore_routes_screen.dart`, `lib/features/routes/presentation/screens/route_detail_screen.dart`, `lib/features/trip/presentation/screens/trip_in_progress_screen.dart`, `lib/features/routes/presentation/screens/admin_route_editor_screen.dart`, `lib/features/demo/presentation/screens/{demo_shell_screen.dart,demo_map_screen.dart,demo_route_detail_screen.dart}`
 
-**Evidencia:** `flutter_map` + OpenStreetMap con marcadores, polilíneas, atribución, cámara y ubicación opcional del usuario.
+**Evidencia:** Migración completa de `flutter_map` a `google_maps_flutter` (Maps SDK) con API Key inyectada por Gradle (`manifestPlaceholders`), buscador colapsable en pantalla principal y mapas en todas las vistas de consulta/viaje/edición/demo.
 
 **Terminado cuando:** existe evidencia verificable en código, prueba o documento.
 

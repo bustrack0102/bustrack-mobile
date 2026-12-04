@@ -64,6 +64,7 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
   StopProximityService _proximityService =
       StopProximityService(triggerRadiusMeters: 25);
   bool _isLoading = true;
+  bool _isSearchExpanded = false;
   String? _errorMessage;
 
   @override
@@ -159,7 +160,7 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
 
       if (fitMap) {
         _fitSelectedRoute(
-          padding: const EdgeInsets.fromLTRB(48, 280, 48, 220),
+          padding: const EdgeInsets.fromLTRB(48, 96, 48, 160),
         );
       }
     } catch (e) {
@@ -262,6 +263,9 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
       _evaluateMapDestinationProximity();
       if (_mapDestination != null) {
         _startProximityMonitoring();
+      } else if (_selectedRoute == null ||
+          _selectedRoute!.polylinePoints.isEmpty) {
+        unawaited(_mapController.moveTo(result.position!, zoom: 14.5));
       }
       return;
     }
@@ -519,12 +523,17 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: _buildSearchPanel(),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                child: _isSearchExpanded
+                    ? _buildSearchPanel()
+                    : _buildCollapsedSearchBar(),
+              ),
             ),
           ),
           Positioned(
             right: 12,
-            top: MediaQuery.of(context).size.height * 0.42,
+            bottom: MediaQuery.of(context).size.height * 0.24,
             child: _buildMapControls(),
           ),
           if (_isLoading)
@@ -535,8 +544,8 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
               ),
             ),
           DraggableScrollableSheet(
-            initialChildSize: 0.34,
-            minChildSize: 0.16,
+            initialChildSize: _errorMessage != null ? 0.26 : 0.20,
+            minChildSize: 0.12,
             maxChildSize: 0.82,
             builder: (context, scrollController) {
               return _buildResultsSheet(scrollController);
@@ -547,8 +556,103 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
     );
   }
 
+  Widget _buildCollapsedSearchBar() {
+    final origin = _originController.text.trim();
+    final destination = _destinationController.text.trim();
+    final hasQuery = origin.isNotEmpty || destination.isNotEmpty;
+
+    return Material(
+      key: const ValueKey('collapsed-search-bar'),
+      color: AppColors.surfaceWhite,
+      elevation: 4,
+      shadowColor: const Color(0x22000000),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: () => setState(() => _isSearchExpanded = true),
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.inputBorder),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.search_rounded,
+                color: AppColors.primary,
+                size: 22,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (!hasQuery)
+                      Text(
+                        '¿A dónde vas? · Buscar ruta',
+                        style: AppTypography.bodyMedium.copyWith(
+                          color: AppColors.neutralDark.withValues(alpha: 0.72),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      )
+                    else ...[
+                      if (origin.isNotEmpty)
+                        Text(
+                          origin,
+                          style: AppTypography.bodySmall.copyWith(
+                            color: AppColors.secondary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      if (destination.isNotEmpty)
+                        Text(
+                          destination,
+                          style: AppTypography.bodyMedium.copyWith(
+                            color: AppColors.neutralDark,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Usar mi ubicación como origen',
+                icon: const Icon(
+                  Icons.my_location_rounded,
+                  size: 20,
+                  color: AppColors.secondary,
+                ),
+                onPressed: _useMyLocationAsOrigin,
+                visualDensity: VisualDensity.compact,
+              ),
+              IconButton(
+                tooltip: 'Mostrar buscador de rutas',
+                icon: const Icon(
+                  Icons.tune_rounded,
+                  size: 20,
+                  color: AppColors.primary,
+                ),
+                onPressed: () => setState(() => _isSearchExpanded = true),
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSearchPanel() {
     return Container(
+      key: const ValueKey('expanded-search-panel'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.surfaceWhite,
@@ -565,13 +669,22 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Expanded(
+              const Expanded(
                 child: Text(
                   'Explorar rutas',
                   style: AppTypography.titleMedium,
                 ),
+              ),
+              IconButton(
+                tooltip: 'Minimizar buscador',
+                onPressed: () => setState(() => _isSearchExpanded = false),
+                icon: const Icon(
+                  Icons.keyboard_arrow_up_rounded,
+                  color: AppColors.neutralDark,
+                ),
+                visualDensity: VisualDensity.compact,
               ),
             ],
           ),
@@ -636,8 +749,12 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
               text: 'Buscar rutas',
               icon: Icons.search_rounded,
               height: 44,
-              onPressed:
-                  _isLoading ? null : () => _loadRoutes(recordSearch: true),
+              onPressed: _isLoading
+                  ? null
+                  : () {
+                      setState(() => _isSearchExpanded = false);
+                      _loadRoutes(recordSearch: true);
+                    },
             ),
           ),
           const SizedBox(height: 10),

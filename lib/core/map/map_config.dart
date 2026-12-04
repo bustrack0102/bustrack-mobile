@@ -1,26 +1,22 @@
 import 'models/geo_point.dart';
 
-/// Proveedores de mapas evaluados por BusTrack.
-enum MapProvider { openStreetMap }
+/// Proveedores de mapas soportados por BusTrack.
+enum MapProvider { googleMaps }
 
-/// Configuración centralizada del proveedor de mapas.
+/// Configuración centralizada del proveedor de mapas (Google Maps SDK).
 ///
-/// Decisión: se usa `flutter_map` con OpenStreetMap porque el proyecto no
-/// cuenta con una API Key de Google Maps. Para migrar a `google_maps_flutter`
-/// basta con sustituir la capa de presentación del mapa, manteniendo este
-/// contrato de configuración.
+/// La clave de Android se inyecta en tiempo de compilación mediante Gradle
+/// (`GOOGLE_MAPS_API_KEY` en variables de entorno o `android/local.properties`),
+/// sin almacenar secretos en el código fuente.
 class MapConfig {
   MapConfig._();
 
-  static const MapProvider provider = MapProvider.openStreetMap;
+  static const MapProvider provider = MapProvider.googleMaps;
 
-  static const String tileUrlTemplate =
-      'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-
-  static const String attributionText = 'OpenStreetMap contributors';
-
-  /// Identifica la app ante el servicio de tiles de OpenStreetMap.
-  static const String userAgentPackageName = 'com.bustrackapp';
+  /// Clave opcional inyectada vía `--dart-define=GOOGLE_MAPS_API_KEY=...`
+  /// para diagnósticos o entornos web; en Android la consume `AndroidManifest.xml`.
+  static const String apiKeyFromEnv =
+      String.fromEnvironment('GOOGLE_MAPS_API_KEY');
 
   static const double minZoom = 3.0;
   static const double maxZoom = 18.0;
@@ -35,7 +31,7 @@ class MapConfig {
   static const GeoPoint coverageSouthWest = GeoPoint(18.90, -100.00);
   static const GeoPoint coverageNorthEast = GeoPoint(21.05, -97.70);
 
-  /// Esquinas que delimitan la cobertura para `CameraFit.bounds`.
+  /// Esquinas que delimitan la cobertura para encuadrar la cámara.
   static const List<GeoPoint> coverageBoundsCorners = [
     coverageSouthWest,
     coverageNorthEast,

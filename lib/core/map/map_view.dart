@@ -1,15 +1,18 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
+import 'dart:async';
 
-import '../theme/app_colors.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+
 import 'map_config.dart';
 import 'map_controller_service.dart';
 import 'models/app_map_marker.dart';
 import 'models/app_route_polyline.dart';
 import 'models/geo_point.dart';
 
-/// Componente reutilizable de mapa interactivo (flutter_map + OpenStreetMap).
-class AppMapView extends StatelessWidget {
+/// Componente reutilizable de mapa interactivo con Google Maps SDK.
+class AppMapView extends StatefulWidget {
   final MapControllerService? controllerService;
   final GeoPoint? initialCenter;
   final double initialZoom;
@@ -36,173 +39,126 @@ class AppMapView extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final center = initialCenter ?? MapConfig.defaultCenter;
-    final validFitPoints = fitPoints.where((point) => point.isUsable).toList();
-
-    return FlutterMap(
-      mapController: controllerService?.controller,
-      options: MapOptions(
-        initialCenter: center.toLatLng(),
-        initialZoom: initialZoom,
-        minZoom: MapConfig.minZoom,
-        maxZoom: MapConfig.maxZoom,
-        initialCameraFit: validFitPoints.length >= 2
-            ? CameraFit.bounds(
-                bounds: LatLngBounds.fromPoints(
-                  validFitPoints.map((point) => point.toLatLng()).toList(),
-                ),
-                padding: const EdgeInsets.all(48),
-              )
-            : null,
-        interactionOptions: const InteractionOptions(
-          flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-        ),
-        onTap: (_, latLng) {
-          onMapTap?.call(GeoPoint(latLng.latitude, latLng.longitude));
-        },
-        onMapReady: () {
-          controllerService?.markReady();
-          onMapReady?.call();
-        },
-      ),
-      children: [
-        TileLayer(
-          urlTemplate: MapConfig.tileUrlTemplate,
-          userAgentPackageName: MapConfig.userAgentPackageName,
-          maxZoom: MapConfig.maxZoom,
-        ),
-        if (polylines.any((polyline) => polyline.hasValidPoints))
-          PolylineLayer(
-            polylines: polylines
-                .where((polyline) => polyline.hasValidPoints)
-                .map(
-                  (polyline) => Polyline(
-                    points: polyline.points
-                        .where((point) => point.isUsable)
-                        .map((point) => point.toLatLng())
-                        .toList(),
-                    strokeWidth: polyline.strokeWidth,
-                    color: polyline.color,
-                    borderStrokeWidth: 2.0,
-                    borderColor: AppColors.surfaceWhite,
-                  ),
-                )
-                .toList(),
-          ),
-        if (markers.isNotEmpty)
-          MarkerLayer(
-            markers: markers
-                .where((marker) => marker.point.isUsable)
-                .map(
-                  (marker) => Marker(
-                    point: marker.point.toLatLng(),
-                    width: 44,
-                    height: 52,
-                    alignment: Alignment.topCenter,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: onMarkerTap == null
-                          ? null
-                          : () => onMarkerTap!(marker),
-                      child: _MapPin(marker: marker),
-                    ),
-                  ),
-                )
-                .toList(),
-          ),
-        if (showAttribution)
-          const RichAttributionWidget(
-            showFlutterMapAttribution: false,
-            attributions: [
-              TextSourceAttribution(MapConfig.attributionText),
-            ],
-          ),
-      ],
-    );
-  }
+  State<AppMapView> createState() => _AppMapViewState();
 }
 
-class _MapPin extends StatelessWidget {
-  final AppMapMarker marker;
+class _AppMapViewState extends State<AppMapView> {
+  MapControllerService? _ownedController;
 
-  const _MapPin({required this.marker});
+  MapControllerService get _effectiveController =>
+      widget.controllerService ?? (_ownedController ??= MapControllerService());
+
+  @override
+  void dispose() {
+    _ownedController?.dispose();
+    super.dispose();
+  }
+
+  BitmapDescriptor _markerDescriptor(AppMapMarkerKind kind) {
+    switch (kind) {
+      case AppMapMarkerKind.origin:
+        return BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen);
+      case AppMapMarkerKind.destination:
+        return BitmapDescriptor.defaultMarkerWithHue(
+            BitmapDescriptor.hueOrange);
+      case AppMapMarkerKind.stopCurrent:
+        return BitmapDescriptor.defaultMarkerWithHue(
+            BitmapDescriptor.hueOrange);
+      case AppMapMarkerKind.stopNext:
+        return BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure);
+      case AppMapMarkerKind.stopPrevious:
+        return BitmapDescriptor.defaultMarkerWithHue(
+            BitmapDescriptor.hueViolet);
+      case AppMapMarkerKind.userLocation:
+        return BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue);
+      case AppMapMarkerKind.stop:
+        return BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRose);
+    }
+  }
+
+  Set<Marker> _buildMarkers() {
+    return widget.markers
+        .where((marker) => marker.point.isUsable)
+        .map(
+          (marker) => Marker(
+            markerId: MarkerId(marker.id),
+            position: marker.point.toLatLng(),
+            icon: _markerDescriptor(marker.kind),
+            infoWindow: InfoWindow(
+              title: marker.label,
+              snippet: marker.subtitle,
+            ),
+            onTap: widget.onMarkerTap == null
+                ? null
+                : () => widget.onMarkerTap!(marker),
+          ),
+        )
+        .toSet();
+  }
+
+  Set<Polyline> _buildPolylines() {
+    return widget.polylines
+        .where((polyline) => polyline.hasValidPoints)
+        .map(
+          (polyline) => Polyline(
+            polylineId: PolylineId(polyline.id),
+            points: polyline.points
+                .where((point) => point.isUsable)
+                .map((point) => point.toLatLng())
+                .toList(),
+            color: polyline.color,
+            width: polyline.strokeWidth.round().clamp(2, 12),
+            jointType: JointType.round,
+            startCap: Cap.roundCap,
+            endCap: Cap.roundCap,
+          ),
+        )
+        .toSet();
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (marker.kind == AppMapMarkerKind.userLocation) {
-      return Center(
-        child: Container(
-          width: 22,
-          height: 22,
-          decoration: BoxDecoration(
-            color: const Color(0xFF2563EB),
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.surfaceWhite, width: 3),
-            boxShadow: const [
-              BoxShadow(color: Color(0x332563EB), blurRadius: 8),
-            ],
-          ),
-        ),
-      );
-    }
+    final center = widget.initialCenter ?? MapConfig.defaultCenter;
+    final validFitPoints =
+        widget.fitPoints.where((point) => point.isUsable).toList();
 
-    final (Color background, Color foreground, IconData icon) =
-        switch (marker.kind) {
-      AppMapMarkerKind.origin => (
-          AppColors.success,
-          AppColors.surfaceWhite,
-          Icons.trip_origin_rounded,
-        ),
-      AppMapMarkerKind.destination => (
-          AppColors.primary,
-          AppColors.surfaceWhite,
-          Icons.flag_rounded,
-        ),
-      AppMapMarkerKind.stopPrevious => (
-          AppColors.disabled,
-          AppColors.secondary,
-          Icons.circle,
-        ),
-      AppMapMarkerKind.stopCurrent => (
-          AppColors.primary,
-          AppColors.surfaceWhite,
-          Icons.directions_bus_rounded,
-        ),
-      AppMapMarkerKind.stopNext => (
-          AppColors.tertiary,
-          AppColors.primary,
-          Icons.circle_outlined,
-        ),
-      AppMapMarkerKind.stop || AppMapMarkerKind.userLocation => (
-          AppColors.surfaceWhite,
-          AppColors.secondary,
-          Icons.circle,
-        ),
-    };
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: background,
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.surfaceWhite, width: 2),
-            boxShadow: const [
-              BoxShadow(color: Color(0x22000000), blurRadius: 6),
-            ],
-          ),
-          child: Icon(icon, size: 17, color: foreground),
-        ),
-        Icon(
-          Icons.arrow_drop_down,
-          size: 16,
-          color: background,
-        ),
-      ],
+    return GoogleMap(
+      initialCameraPosition: CameraPosition(
+        target: center.toLatLng(),
+        zoom: widget.initialZoom,
+      ),
+      mapType: MapType.normal,
+      minMaxZoomPreference: const MinMaxZoomPreference(
+        MapConfig.minZoom,
+        MapConfig.maxZoom,
+      ),
+      markers: _buildMarkers(),
+      polylines: _buildPolylines(),
+      compassEnabled: true,
+      rotateGesturesEnabled: false,
+      tiltGesturesEnabled: false,
+      zoomControlsEnabled: false,
+      zoomGesturesEnabled: true,
+      scrollGesturesEnabled: true,
+      myLocationEnabled: false,
+      myLocationButtonEnabled: false,
+      mapToolbarEnabled: false,
+      gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+        Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer()),
+      },
+      onTap: widget.onMapTap == null
+          ? null
+          : (latLng) =>
+              widget.onMapTap!(GeoPoint(latLng.latitude, latLng.longitude)),
+      onCameraMove: _effectiveController.updateCameraPosition,
+      onMapCreated: (controller) {
+        final service = _effectiveController;
+        service.attach(controller);
+        if (validFitPoints.length >= 2) {
+          unawaited(service.fitPoints(validFitPoints));
+        }
+        widget.onMapReady?.call();
+      },
     );
   }
 }

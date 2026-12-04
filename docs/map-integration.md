@@ -1,64 +1,54 @@
 # Integración de mapas y pantallas principales (Flutter)
 
-> Fecha: 2026-11-12
-> Estado: implementado con datos de demostración; API central aún no expone rutas/paradas.
+> Fecha: 2026-12-04
+> Estado: migrado a Google Maps (`google_maps_flutter`) con vista principal map-first.
 
 ## 1. Decisión de proveedor
 
-Se usa `flutter_map` con tiles de OpenStreetMap (OSM) porque:
+Se usa `google_maps_flutter` (Google Maps SDK) porque:
 
-- No requiere API Key ni cuenta de facturación.
-- Permite mapa interactivo real (zoom, paneo, marcadores y polilíneas).
-- La app no accede a Cosmos DB ni a servicios de mapas propietarios.
+- Permite mapa nativo de Google Maps con zoom, paneo, marcadores, polilíneas y controles propios de BusTrack.
+- La API Key de Android se inyecta de forma segura vía Gradle (`GOOGLE_MAPS_API_KEY` en variables de entorno o `android/local.properties` / `android/key.properties`), sin almacenar secretos en el repositorio.
+- La app sigue consumiendo rutas, paradas y geometrías únicamente desde la API central de BusTrack (sin acceso directo a Cosmos DB).
 
 Configuración central en `lib/core/map/map_config.dart`:
 
-- URL de tiles: `https://tile.openstreetmap.org/{z}/{x}/{y}.png`.
-- `userAgentPackageName = com.bustrackapp`.
-- Atribución OSM obligatoria (el widget la muestra por defecto).
+- Proveedor: `MapProvider.googleMaps`.
 - Vista general inicial de la zona de cobertura CDMX e Hidalgo
   (`defaultCenter = 19.98, -98.85`, `defaultZoom = 8.0`).
 - `coverageSouthWest = 18.90, -100.00` y
-  `coverageNorthEast = 21.05, -97.70`, usados con `CameraFit.bounds` para
-  encuadrar ambas regiones al abrir la pantalla Explorar.
-- `demoNotice`: texto reutilizable que aclara que los datos mostrados son de demostración.
+  `coverageNorthEast = 21.05, -97.70`, usados para encuadrar ambas regiones al abrir la pantalla Explorar.
+- `demoNotice`: texto reutilizable que aclara que los datos mostrados en modo demo son de demostración.
 
 ## 2. Dependencias
 
 | Paquete | Versión | Uso |
 | --- | --- | --- |
-| `flutter_map` | 8.3.2 | Mapa interactivo, marcadores, polilíneas y atribución. |
-| `latlong2` | 0.10.1 | Coordenadas compatibles con `flutter_map`. |
-| `geolocator` | 14.1.2 | Ubicación del usuario en primer plano, solo con consentimiento. |
+| `google_maps_flutter` | ^2.20.1 | Mapa interactivo Google Maps, marcadores, polilíneas y cámara. |
+| `geolocator` | ^14.1.2 | Ubicación del usuario en primer plano, solo con consentimiento. |
 
 ## 3. Arquitectura reutilizable
 
 ```text
 lib/core/map/
-  models/geo_point.dart          # Coordenada propia, sin acoplar dominio a latlong2
+  models/geo_point.dart          # Coordenada propia convertida a Google Maps LatLng
   models/app_map_marker.dart     # Marcador semántico (tipo, título, selección)
   models/app_route_polyline.dart # Polilínea de una ruta
-  map_config.dart                # Proveedor, tiles, atribución, centro y aviso demo
+  map_config.dart                # Proveedor Google Maps, zoom, cobertura y aviso demo
   map_utils.dart                 # Distancias, formato y punto medio
-  map_controller_service.dart    # Cámara: centrar, zoom y ajustar a ruta
+  map_controller_service.dart    # Cámara GoogleMapController: mover, zoom y ajustar a ruta
   location_service.dart          # Geolocalización y permisos de primer plano
-  map_view.dart                  # AppMapView (widget reutilizable)
+  map_view.dart                  # AppMapView (GoogleMap reutilizable)
 ```
 
 `AppMapView` recibe marcadores, polilíneas, ubicación opcional y callbacks; las
-pantallas no manipulan `MapController` directamente salvo a través de
+pantallas no manipulan `GoogleMapController` directamente salvo a través de
 `MapControllerService`.
 
-## 4. Pantallas
+## 4. Pantallas y vista principal Map-First
 
-| # | Pantalla | Archivo |
-| --- | --- | --- |
-| 6 | Explorar rutas | `lib/features/routes/presentation/screens/explore_routes_screen.dart` |
-| 7 | Detalle de ruta | `lib/features/routes/presentation/screens/route_detail_screen.dart` |
-| 8 | Viaje en curso | `lib/features/trip/presentation/screens/trip_in_progress_screen.dart` |
-| 9 | Historial | `lib/features/history/presentation/screens/trip_history_screen.dart` |
-| 10 | Perfil | `lib/features/profile/presentation/screens/profile_screen.dart` |
-| 11 | Calificar y contribuir | `lib/features/feedback/presentation/screens/rate_contribute_screen.dart` |
+- `ExploreRoutesScreen` (pestaña inicial de `MainShellScreen`): inicia con el buscador colapsado (`_buildCollapsedSearchBar`) y el panel de resultados minimizado (`initialChildSize: 0.20`), de modo que el mapa de Google Maps ocupa prácticamente toda la pantalla desde el primer momento.
+- `RouteDetailScreen`, `TripInProgressScreen`, `AdminRouteEditorScreen` (con `onMapTap` para agregar paradas tocando el mapa), `DemoMapScreen` (primera pestaña de `DemoShellScreen`) y `DemoRouteDetailScreen` renderizan el mapa mediante `AppMapView` (`GoogleMap`).
 
 La navegación principal vive en
 `lib/features/home/presentation/screens/main_shell_screen.dart` con una

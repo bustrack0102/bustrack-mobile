@@ -1,14 +1,14 @@
 # 11-mapa-de-consulta — Mapa de consulta
 
-> Repositorio: BusTrack Mobile · Estado: Parcial · Fecha: 2026-11-12.
+> Repositorio: BusTrack Mobile · Estado: En progreso (migración a Google Maps) · Fecha: 2026-12-04.
 
 ## 1. Objetivo
 
-Mostrar rutas, paradas y destinos registrados en un mapa de consulta.
+Mostrar rutas, paradas y destinos registrados en un mapa de consulta basado en Google Maps (`google_maps_flutter`), priorizando el mapa a pantalla completa como vista principal al entrar a la app.
 
 ## 2. Contexto
 
-Implementado en Flutter con `flutter_map` y OpenStreetMap: mapa interactivo de solo consulta, marcadores de paradas, trazado de ruta y ubicación opcional del usuario en primer plano. No se contempla rastreo GPS continuo. Datos de rutas aún demo; evidencia en `docs/map-integration.md`.
+Migrado de `flutter_map` (OpenStreetMap) a `google_maps_flutter` (Maps SDK for Android) con API Key inyectada por configuración local/entorno (`GOOGLE_MAPS_API_KEY` / `android/local.properties`), sin secretos en el repositorio. Mantiene mapa interactivo de solo consulta, marcadores de paradas, trazado de ruta, ubicación opcional del usuario en primer plano, buscador colapsable para priorizar el mapa y sin rastreo GPS continuo. Evidencia en `docs/map-integration.md`.
 
 ## 3. Alcance
 

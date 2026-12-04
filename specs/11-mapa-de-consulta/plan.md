@@ -1,27 +1,32 @@
 # Plan técnico — 11-mapa-de-consulta — Mapa de consulta
 
-> Spec: `spec.md` · Repositorio: BusTrack Mobile · Estado: Pendiente.
+> Spec: `spec.md` · Repositorio: BusTrack Mobile · Estado: En progreso.
 
 ## 1. Estrategia
 
-Implementar por incrementos, conservando contratos y midiendo con pruebas antes de avanzar.
+Migrar la capa de presentación cartográfica (`lib/core/map/`) a `google_maps_flutter` conservando los modelos agnósticos del dominio (`GeoPoint`, `AppMapMarker`, `AppRoutePolyline`), inyectar la API Key de Google Maps de forma segura mediante `manifestPlaceholders` y minimizar los paneles superpuestos en la pantalla principal para priorizar la vista del mapa.
 
 ## 2. Arquitectura y componentes
 
-- Stack objetivo: Flutter + Dart, arquitectura feature-first; gestor de estado y DI pendientes de autorización.
-- Componentes: componentes del repositorio afectados por la tarea.
-- Tecnología: Flutter + Dart, arquitectura feature-first; gestor de estado y DI pendientes de autorización.
+- Stack objetivo: Flutter + Dart, arquitectura feature-first.
+- Proveedor cartográfico: `google_maps_flutter` (Google Maps SDK).
+- Componentes afectados: `lib/core/map/*`, `ExploreRoutesScreen`, `RouteDetailScreen`, `TripInProgressScreen`, `AdminRouteEditorScreen`, `DemoShellScreen`, `DemoMapScreen`, `DemoRouteDetailScreen`, `android/app/build.gradle.kts`, `android/app/src/main/AndroidManifest.xml`.
 
 ## 3. Archivos y estructura
 
 ```text
-lib/features/mapa/ (futuro)
+lib/core/map/
+  map_config.dart
+  map_controller_service.dart
+  map_view.dart
+  models/geo_point.dart
 ```
 
 ## 4. Seguridad
 
-- Almacenamiento seguro de tokens, TLS, sin secretos en código, logs sanitizados, consentimiento de sensores y ofuscación de release.
-- Validar entradas y no registrar secretos/PII.
+- Almacenamiento seguro de tokens, TLS, cero secretos en el repositorio.
+- La clave `GOOGLE_MAPS_API_KEY` nunca se hardcodea: se lee desde variable de entorno `GOOGLE_MAPS_API_KEY` o `android/local.properties` / `android/key.properties` hacia `manifestPlaceholders["googleMapsApiKey"]`.
+- Ubicación opcional en primer plano con consentimiento explícito; sin rastreo GPS continuo.
 
 ## 5. Riesgos
 

@@ -6,9 +6,9 @@
 
 ```mermaid
 flowchart TD
-  A[Ruta/destino] --> B[Datos API]
-  B --> C[Marcadores]
-  C --> D[Mapa]
+  A[Pantalla principal Map-First] --> B[Buscador colapsado / Detalle API]
+  B --> C[Marcadores y Polilíneas]
+  C --> D["GoogleMap (AppMapView)"]
 ```
 
 ## 2. Componentes

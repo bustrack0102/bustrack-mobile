@@ -85,16 +85,16 @@ class _DemoShellScreenState extends State<DemoShellScreen> {
             ),
           ),
 
-          // Pantallas de la demo
+          // Pantallas de la demo (Mapa primero)
           Expanded(
             child: IndexedStack(
               index: _currentIndex,
               children: [
+                const DemoMapScreen(),
                 DemoHomeScreen(
-                  onGoToMap: () => setState(() => _currentIndex = 1),
+                  onGoToMap: () => setState(() => _currentIndex = 0),
                   onGoToCompare: () => setState(() => _currentIndex = 2),
                 ),
-                const DemoMapScreen(),
                 const DemoCompareScreen(),
                 DemoProfileScreen(
                   onExitDemo: widget.onExitDemo,
@@ -112,14 +112,14 @@ class _DemoShellScreenState extends State<DemoShellScreen> {
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded, color: AppColors.primary),
-            label: 'Inicio Demo',
-          ),
-          NavigationDestination(
             icon: Icon(Icons.map_outlined),
             selectedIcon: Icon(Icons.map_rounded, color: AppColors.primary),
             label: 'Mapa Demo',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded, color: AppColors.primary),
+            label: 'Inicio Demo',
           ),
           NavigationDestination(
             icon: Icon(Icons.compare_arrows_rounded),

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/map/map_view.dart';
+import '../../../../core/map/models/app_map_marker.dart';
+import '../../../../core/map/models/app_route_polyline.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../data/demo_mock_data.dart';
@@ -94,6 +97,42 @@ class _DemoRouteDetailScreenState extends State<DemoRouteDetailScreen> {
                       ),
                     ),
                   ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Vista previa en Google Maps de la ruta demostrativa
+              ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: SizedBox(
+                  height: 200,
+                  child: AppMapView(
+                    initialCenter:
+                        route.stops.isNotEmpty ? route.stops.first.point : null,
+                    initialZoom: 13.0,
+                    fitPoints: route.polyline,
+                    markers: [
+                      for (var i = 0; i < route.stops.length; i++)
+                        AppMapMarker(
+                          id: route.stops[i].id,
+                          point: route.stops[i].point,
+                          label: route.stops[i].name,
+                          subtitle: route.stops[i].address,
+                          kind: i == 0
+                              ? AppMapMarkerKind.origin
+                              : (i == route.stops.length - 1
+                                  ? AppMapMarkerKind.destination
+                                  : AppMapMarkerKind.stop),
+                        ),
+                    ],
+                    polylines: [
+                      AppRoutePolyline(
+                        id: route.id,
+                        points: route.polyline,
+                        color: AppColors.primary,
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 16),

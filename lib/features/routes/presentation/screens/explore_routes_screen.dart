@@ -16,8 +16,10 @@ import '../../../../core/widgets/app_states.dart';
 import '../../../history/domain/journey_history_service.dart';
 import '../../data/azure_route_repository.dart';
 import '../../data/models/api_models.dart';
+import '../../domain/models/route_stop.dart';
 import '../../domain/models/transport_route.dart';
 import '../../domain/repositories/route_repository.dart';
+import '../../../trip/domain/stop_proximity_service.dart';
 import '../widgets/parada_autocomplete_field.dart';
 import '../widgets/route_card.dart';
 import '../widgets/stop_detail_sheet.dart';
@@ -56,6 +58,11 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
   TransportMode? _selectedMode;
   String? _detailLoadingId;
   GeoPoint? _userLocation;
+  GeoPoint? _mapDestination;
+  Timer? _proximityTimer;
+  bool _arrivalNotified = false;
+  StopProximityService _proximityService =
+      StopProximityService(triggerRadiusMeters: 25);
   bool _isLoading = true;
   String? _errorMessage;
 
@@ -73,6 +80,7 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
 
   @override
   void dispose() {
+    _proximityTimer?.cancel();
     _originController.dispose();
     _destinationController.dispose();
     _mapController.dispose();
@@ -247,8 +255,14 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
     if (result.isGranted) {
       setState(() {
         _userLocation = result.position;
+        _originParada = null;
+        _arrivalNotified = false;
         _originController.text = 'Mi ubicación';
       });
+      _evaluateMapDestinationProximity();
+      if (_mapDestination != null) {
+        _startProximityMonitoring();
+      }
       return;
     }
 
@@ -265,6 +279,113 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
         ),
       ),
     );
+  }
+
+  void _onMapTap(GeoPoint point) {
+    setState(() {
+      _mapDestination = point;
+      _destinationParada = null;
+      _arrivalNotified = false;
+      _proximityService = StopProximityService(triggerRadiusMeters: 25);
+      _destinationController.text =
+          'Destino en mapa (${point.latitude.toStringAsFixed(4)}, ${point.longitude.toStringAsFixed(4)})';
+    });
+    _evaluateMapDestinationProximity();
+    _startProximityMonitoring();
+  }
+
+  void _startProximityMonitoring() {
+    _proximityTimer?.cancel();
+    if (_mapDestination == null) return;
+    _proximityTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
+      if (!mounted || _mapDestination == null || _arrivalNotified) {
+        _proximityTimer?.cancel();
+        return;
+      }
+      final result = await _locationService.requestCurrentPosition();
+      if (!mounted || !result.isGranted || result.position == null) return;
+      setState(() => _userLocation = result.position);
+      _evaluateMapDestinationProximity();
+    });
+  }
+
+  void _evaluateMapDestinationProximity() {
+    final userLocation = _userLocation;
+    final destination = _mapDestination;
+    if (userLocation == null || destination == null || _arrivalNotified) {
+      return;
+    }
+    final alert = _proximityService.evaluate(
+      userLocation,
+      [
+        RouteStop(
+          id: 'custom-map-destination',
+          name: 'Destino marcado',
+          location: destination,
+          order: 1,
+        ),
+      ],
+    );
+    if (alert == null) return;
+
+    _arrivalNotified = true;
+    _proximityTimer?.cancel();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.success,
+        content: Text(
+          'Llegaste a tu destino (${(alert.distanceKm * 1000).round()} m).',
+          style: AppTypography.bodyMedium.copyWith(
+            color: AppColors.surfaceWhite,
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<AppMapMarker> _buildMapMarkers(TransportRoute? route) {
+    final markers =
+        route == null ? <AppMapMarker>[] : _buildMarkers(route).toList();
+    if (route == null && _userLocation != null) {
+      markers.add(
+        AppMapMarker(
+          id: 'user-location',
+          point: _userLocation!,
+          label: 'Tu ubicación',
+          kind: AppMapMarkerKind.userLocation,
+        ),
+      );
+    }
+    if (_mapDestination != null) {
+      markers.add(
+        AppMapMarker(
+          id: 'custom-map-destination',
+          point: _mapDestination!,
+          label: 'Destino marcado',
+          kind: AppMapMarkerKind.destination,
+        ),
+      );
+    }
+    return markers;
+  }
+
+  List<AppRoutePolyline> _buildMapPolylines(TransportRoute? route) {
+    final polylines = <AppRoutePolyline>[
+      if (route != null)
+        AppRoutePolyline(
+          id: route.id,
+          points: route.polylinePoints,
+          color: AppColors.primary,
+        ),
+      if (_userLocation != null && _mapDestination != null)
+        AppRoutePolyline(
+          id: 'custom-local-route',
+          points: [_userLocation!, _mapDestination!],
+          color: AppColors.secondary,
+        ),
+    ];
+    return polylines;
   }
 
   void _openRouteDetail(TransportRoute route) {
@@ -347,18 +468,9 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
               // Vista inicial neutral que abarca CDMX e Hidalgo. No depende
               // de permisos GPS ni de una parada o ruta arbitraria.
               fitPoints: MapConfig.coverageBoundsCorners,
-              markers: selectedRoute == null
-                  ? const []
-                  : _buildMarkers(selectedRoute),
-              polylines: selectedRoute == null
-                  ? const []
-                  : [
-                      AppRoutePolyline(
-                        id: selectedRoute.id,
-                        points: selectedRoute.polylinePoints,
-                        color: AppColors.primary,
-                      ),
-                    ],
+              markers: _buildMapMarkers(selectedRoute),
+              polylines: _buildMapPolylines(selectedRoute),
+              onMapTap: _onMapTap,
               onMarkerTap: (marker) {
                 if (marker.kind == AppMapMarkerKind.userLocation) return;
                 final route = _selectedRoute;

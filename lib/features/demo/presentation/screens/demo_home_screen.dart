@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../data/demo_mock_data.dart';
+import '../../../trip/presentation/screens/local_proximity_test_screen.dart';
 import 'demo_route_detail_screen.dart';
 
 /// Pantalla 1 de la Demo: Inicio demostrativo con presentación y búsqueda.
@@ -133,7 +134,22 @@ class _DemoHomeScreenState extends State<DemoHomeScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const LocalProximityTestScreen(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.radar_rounded),
+                  label: const Text('Prueba local de proximidad (GPS)'),
+                ),
+              ),
+              const SizedBox(height: 16),
 
               // Botones de acción rápida en Demo
               Row(

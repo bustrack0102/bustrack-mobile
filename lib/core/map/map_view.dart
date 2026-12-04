@@ -18,6 +18,7 @@ class AppMapView extends StatelessWidget {
   final List<AppRoutePolyline> polylines;
   final bool showAttribution;
   final void Function(AppMapMarker marker)? onMarkerTap;
+  final void Function(GeoPoint point)? onMapTap;
   final VoidCallback? onMapReady;
 
   const AppMapView({
@@ -30,6 +31,7 @@ class AppMapView extends StatelessWidget {
     this.polylines = const [],
     this.showAttribution = true,
     this.onMarkerTap,
+    this.onMapTap,
     this.onMapReady,
   });
 
@@ -56,6 +58,9 @@ class AppMapView extends StatelessWidget {
         interactionOptions: const InteractionOptions(
           flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
         ),
+        onTap: (_, latLng) {
+          onMapTap?.call(GeoPoint(latLng.latitude, latLng.longitude));
+        },
         onMapReady: () {
           controllerService?.markReady();
           onMapReady?.call();

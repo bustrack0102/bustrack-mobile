@@ -53,5 +53,39 @@ void main() {
       final f = t.widgetList<EditableText>(find.byType(EditableText));
       expect(f.any((field) => field.obscureText), isTrue);
     });
+
+    testWidgets('4. LoginScreen no muestra tokens ni secretos en texto plano',
+        (WidgetTester t) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: LoginScreen(
+            onRegisterTap: () {},
+            onLoginSuccess: () {},
+            onForgotPasswordTap: () {},
+            onDemoTap: () {},
+          ),
+        ),
+      );
+
+      expect(find.textContaining('Bearer '), findsNothing);
+      expect(find.textContaining('AIza'), findsNothing);
+    });
+
+    testWidgets('5. OtpVerificationScreen no expone código OTP por defecto',
+        (WidgetTester t) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: OtpVerificationScreen(
+            email: 'seguridad@bustrack.lat',
+            onBack: () {},
+            onEditEmail: () {},
+            onVerificationSuccess: () {},
+          ),
+        ),
+      );
+
+      expect(find.text('123456'), findsNothing);
+      expect(find.text('000000'), findsNothing);
+    });
   });
 }

@@ -52,5 +52,31 @@ void main() {
         await tester.pumpAndSettle();
       }
     });
+
+    testWidgets('Flujo de arranque hacia pantalla de Login', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(const BusTrackApp());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SplashScreen), findsOneWidget);
+      await tester.tap(find.text('Comenzar'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LoginScreen), findsOneWidget);
+    });
+
+    testWidgets('Flujo de navegación a Registro desde Login', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(const BusTrackApp());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Comenzar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Regístrate aquí'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RegisterScreen), findsOneWidget);
+    });
   });
 }

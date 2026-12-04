@@ -21,7 +21,6 @@ import '../../domain/repositories/route_repository.dart';
 import '../widgets/parada_autocomplete_field.dart';
 import '../widgets/route_card.dart';
 import '../widgets/stop_detail_sheet.dart';
-import '../../../trip/presentation/screens/local_proximity_test_screen.dart';
 import 'route_detail_screen.dart';
 
 /// Pantalla 6 – Buscador de rutas / Explorar con mapa interactivo.
@@ -454,26 +453,13 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          const Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Explorar rutas',
                   style: AppTypography.titleMedium,
                 ),
-              ),
-              TextButton.icon(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => LocalProximityTestScreen(
-                        locationService: _locationService,
-                      ),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.radar_rounded, size: 16),
-                label: const Text('Prueba local'),
               ),
             ],
           ),

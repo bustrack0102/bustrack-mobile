@@ -6,6 +6,7 @@ import 'package:bustrack_mobile/features/auth/presentation/screens/login_screen.
 import 'package:bustrack_mobile/features/auth/presentation/screens/register_screen.dart';
 import 'package:bustrack_mobile/features/splash/presentation/screens/splash_screen.dart';
 import 'package:bustrack_mobile/main.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -68,7 +69,7 @@ void main() {
 
       expect(find.byType(ForgotPasswordScreen), findsOneWidget);
 
-      await tester.pageBack();
+      await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
       await tester.pumpAndSettle();
       expect(find.byType(LoginScreen), findsOneWidget);
     });

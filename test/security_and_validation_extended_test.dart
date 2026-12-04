@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
 bool _isValidEmail(String v) =>
-    RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$').hasMatch(v.trim());
+    RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$')
+        .hasMatch(v.trim());
 
 bool _isSafeText(String v) {
   final lower = v.toLowerCase();

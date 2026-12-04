@@ -217,7 +217,8 @@ void main() {
       expect(MapUtils.distanceKm(p, p), closeTo(0.0, 0.0001));
     });
 
-    test('formatDistance formatea metros debajo de 1 km y km arriba de 1 km', () {
+    test('formatDistance formatea metros debajo de 1 km y km arriba de 1 km',
+        () {
       expect(MapUtils.formatDistance(0.25), contains('m'));
       expect(MapUtils.formatDistance(2.5), contains('km'));
     });

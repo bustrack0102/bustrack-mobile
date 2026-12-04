@@ -6,7 +6,6 @@ import 'package:bustrack_mobile/features/auth/presentation/screens/login_screen.
 import 'package:bustrack_mobile/features/auth/presentation/screens/register_screen.dart';
 import 'package:bustrack_mobile/features/splash/presentation/screens/splash_screen.dart';
 import 'package:bustrack_mobile/main.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -38,7 +37,8 @@ void main() {
       expect(find.text('Ingresar'), findsOneWidget);
     });
 
-    testWidgets('3. Login -> Register muestra formulario de registro completo', (
+    testWidgets('3. Login -> Register muestra formulario de registro completo',
+        (
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(const BusTrackApp());
@@ -95,7 +95,8 @@ void main() {
       expect(ApiConfig.baseUrl, startsWith('https://'));
     });
 
-    testWidgets('7. SecureStorageService persiste y limpia tokens en dispositivo', (
+    testWidgets(
+        '7. SecureStorageService persiste y limpia tokens en dispositivo', (
       WidgetTester tester,
     ) async {
       final storage = SecureStorageService();
@@ -104,7 +105,7 @@ void main() {
         refreshToken: 'e2e-refresh-token',
       );
       expect(await storage.getAccessToken(), 'e2e-access-token');
-      await storage.clearAll();
+      await storage.clearSession();
       expect(await storage.getAccessToken(), isNull);
     });
 

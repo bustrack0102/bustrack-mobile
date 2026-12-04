@@ -31,15 +31,18 @@ void main() {
 
     test('Emite alerta cuando el usuario está dentro del radio (250m)', () {
       final service = StopProximityService(triggerRadiusMeters: 250);
-      final alert = service.evaluate(const GeoPoint(20.0526, -99.3423), [stop1, stop2]);
+      final alert =
+          service.evaluate(const GeoPoint(20.0526, -99.3423), [stop1, stop2]);
       expect(alert, isNotNull);
       expect(alert!.stop.id, 'PAR-1');
     });
 
     test('No vuelve a alertar la misma parada dos veces', () {
       final service = StopProximityService(triggerRadiusMeters: 250);
-      final first = service.evaluate(const GeoPoint(20.0526, -99.3423), [stop1, stop2]);
-      final second = service.evaluate(const GeoPoint(20.0526, -99.3423), [stop1, stop2]);
+      final first =
+          service.evaluate(const GeoPoint(20.0526, -99.3423), [stop1, stop2]);
+      final second =
+          service.evaluate(const GeoPoint(20.0526, -99.3423), [stop1, stop2]);
       expect(first, isNotNull);
       expect(second, isNull);
       expect(service.alertedStopIds, contains('PAR-1'));
@@ -47,13 +50,15 @@ void main() {
 
     test('No emite alerta si usuario está fuera del radio', () {
       final service = StopProximityService(triggerRadiusMeters: 100);
-      final alert = service.evaluate(const GeoPoint(20.0600, -99.3480), [stop1, stop2]);
+      final alert =
+          service.evaluate(const GeoPoint(20.0600, -99.3480), [stop1, stop2]);
       expect(alert, isNull);
     });
 
     test('Ignora paradas con coordenadas (0,0)', () {
       final service = StopProximityService(triggerRadiusMeters: 500);
-      final alert = service.evaluate(const GeoPoint(0.0001, 0.0001), [invalidStop]);
+      final alert =
+          service.evaluate(const GeoPoint(0.0001, 0.0001), [invalidStop]);
       expect(alert, isNull);
     });
 
@@ -137,7 +142,7 @@ void main() {
   group('SecureStorageService - Persistencia cifrada de sesión', () {
     setUp(() async {
       FlutterSecureStorage.setMockInitialValues({});
-      await SecureStorageService().clearAll();
+      await SecureStorageService().clearSession();
     });
 
     test('Guarda y recupera accessToken y refreshToken', () async {
@@ -162,7 +167,8 @@ void main() {
       expect(data['role'], 'Usuario');
     });
 
-    test('clearAll elimina tokens y datos de usuario al cerrar sesión', () async {
+    test('clearAll elimina tokens y datos de usuario al cerrar sesión',
+        () async {
       final storage = SecureStorageService();
       await storage.saveTokens(accessToken: 'jwt-123', refreshToken: 'ref-456');
       await storage.saveUserData(
@@ -171,7 +177,7 @@ void main() {
         email: 'a@uttt.edu.mx',
         role: 'Usuario',
       );
-      await storage.clearAll();
+      await storage.clearSession();
       expect(await storage.getAccessToken(), isNull);
       expect(await storage.getRefreshToken(), isNull);
     });

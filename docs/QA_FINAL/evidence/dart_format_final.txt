@@ -1,0 +1,3 @@
+﻿== dart format 2026-12-03T18:39:57.8220396-06:00 ==
+Formatted 122 files (0 changed) in 0.54 seconds.
+EXIT=0

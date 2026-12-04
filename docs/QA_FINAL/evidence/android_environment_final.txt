@@ -1,0 +1,13 @@
+﻿== Android environment / prerequisites 2026-12-03T18:48:45.3147321-06:00 ==
+adb devices -l:
+List of devices attached
+
+emulator -list-avds:
+(lista vacía)
+system-images exists: False
+android/key.properties exists: False
+android/app/google-services.json exists: False
+keystore files found:
+(ninguno)
+Environment variables present (names only):
+(ninguna)

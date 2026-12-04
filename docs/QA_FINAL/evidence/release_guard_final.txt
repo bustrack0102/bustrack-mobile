@@ -1,0 +1,62 @@
+﻿== flutter build apk --release 2026-12-03T18:40:59.7906143-06:00 ==
+Running Gradle task 'assembleRelease'...                        
+flutter : 
+En línea: 5 Carácter: 1
++ flutter build apk --release 2>&1 | Out-File "$ev/release_guard_final. ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+FAILURE: Build failed with an exception.
+
+* Where:
+Build file 
+'C:\Users\ximeg\source\repos\BusTrack\Repos\bustrack-mobile-main\bustrack-mobile-main\android\app\build.gradle.kts' 
+line: 40
+
+* What went wrong:
+Firma Release incompleta. Define ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS y 
+ANDROID_KEY_PASSWORD, o crea android/key.properties con storeFile, storePassword, keyAlias y keyPassword apuntando a 
+una upload keystore existente. Ver docs/android-release-signing.md.
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 3s
+Running Gradle task 'assembleRelease'...                            3,7s
+Gradle task assembleRelease failed with exit code 1
+APK_EXIT=1
+== flutter build appbundle --release ==
+Running Gradle task 'bundleRelease'...                          
+flutter : 
+En línea: 8 Carácter: 1
++ flutter build appbundle --release 2>&1 | Out-File "$ev/release_guard_ ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+FAILURE: Build failed with an exception.
+
+* Where:
+Build file 
+'C:\Users\ximeg\source\repos\BusTrack\Repos\bustrack-mobile-main\bustrack-mobile-main\android\app\build.gradle.kts' 
+line: 40
+
+* What went wrong:
+Firma Release incompleta. Define ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS y 
+ANDROID_KEY_PASSWORD, o crea android/key.properties con storeFile, storePassword, keyAlias y keyPassword apuntando a 
+una upload keystore existente. Ver docs/android-release-signing.md.
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 1s
+Running Gradle task 'bundleRelease'...                           2.085ms
+Gradle task bundleRelease failed with exit code 1
+AAB_EXIT=1

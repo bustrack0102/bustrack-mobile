@@ -1,0 +1,8 @@
+{
+  "queried_at": "2026-12-03",
+  "ecosystem": "Maven",
+  "configuration": "debugRuntimeClasspath",
+  "total_packages": 192,
+  "results_received": 192,
+  "findings": []
+}

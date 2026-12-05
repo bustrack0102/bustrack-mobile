@@ -10,8 +10,30 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
+/// Pulsa «Comenzar» y espera a que la navegación asíncrona (lectura de sesión
+/// en almacenamiento seguro) termine, sin depender de tiempos fijos.
+Future<void> _tapStartAndWaitLogin(WidgetTester tester) async {
+  await tester.tap(find.text('Comenzar'));
+  for (var i = 0; i < 100; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (find.byType(LoginScreen).evaluate().isNotEmpty) break;
+  }
+  await tester.pumpAndSettle();
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  // La app persiste la sesión en almacenamiento seguro. Sin este aislamiento
+  // un token de una corrida anterior hace que «Comenzar» abra MainShellScreen
+  // y los escenarios que esperan LoginScreen fallan de forma no determinista.
+  setUp(() async {
+    await SecureStorageService().clearSession();
+  });
+
+  tearDown(() async {
+    await SecureStorageService().clearSession();
+  });
 
   group('BusTrack Mobile - Suite E2E Dispositivo Físico Android', () {
     testWidgets('1. Arranque muestra SplashScreen con botón Comenzar', (
@@ -30,8 +52,7 @@ void main() {
       await tester.pumpWidget(const BusTrackApp());
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Comenzar'));
-      await tester.pumpAndSettle();
+      await _tapStartAndWaitLogin(tester);
 
       expect(find.byType(LoginScreen), findsOneWidget);
       expect(find.byType(LiveStatusCard), findsOneWidget);
@@ -45,8 +66,7 @@ void main() {
       await tester.pumpWidget(const BusTrackApp());
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Comenzar'));
-      await tester.pumpAndSettle();
+      await _tapStartAndWaitLogin(tester);
 
       await tester.tap(find.text('Regístrate aquí'));
       await tester.pumpAndSettle();
@@ -61,8 +81,7 @@ void main() {
       await tester.pumpWidget(const BusTrackApp());
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Comenzar'));
-      await tester.pumpAndSettle();
+      await _tapStartAndWaitLogin(tester);
 
       await tester.tap(find.text('¿Olvidaste tu contraseña?'));
       await tester.pumpAndSettle();
@@ -80,8 +99,7 @@ void main() {
       await tester.pumpWidget(const BusTrackApp());
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Comenzar'));
-      await tester.pumpAndSettle();
+      await _tapStartAndWaitLogin(tester);
 
       await tester.tap(find.text('Ingresar'));
       await tester.pumpAndSettle();
@@ -117,8 +135,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SplashScreen), findsOneWidget);
-      await tester.tap(find.text('Comenzar'));
-      await tester.pumpAndSettle();
+      await _tapStartAndWaitLogin(tester);
       expect(find.byType(LoginScreen), findsOneWidget);
     });
 
@@ -128,8 +145,7 @@ void main() {
       await tester.pumpWidget(const BusTrackApp());
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Comenzar'));
-      await tester.pumpAndSettle();
+      await _tapStartAndWaitLogin(tester);
       await tester.tap(find.text('Regístrate aquí'));
       await tester.pumpAndSettle();
 

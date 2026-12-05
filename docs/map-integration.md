@@ -47,8 +47,19 @@ pantallas no manipulan `GoogleMapController` directamente salvo a través de
 
 ## 4. Pantallas y vista principal Map-First
 
-- `ExploreRoutesScreen` (pestaña inicial de `MainShellScreen`): inicia con el buscador colapsado (`_buildCollapsedSearchBar`) y el panel de resultados minimizado (`initialChildSize: 0.20`), de modo que el mapa de Google Maps ocupa prácticamente toda la pantalla desde el primer momento.
+- `ExploreRoutesScreen` (pestaña inicial de `MainShellScreen`): inicia con el buscador colapsado (`_buildCollapsedSearchBar`) y el panel de resultados minimizado (`initialChildSize: 0.20`), de modo que el mapa de Google Maps ocupa prácticamente toda la pantalla desde el primer momento. Carga también los destinos turísticos con coordenadas válidas desde `GET /api/v1/destinos` (`AppMapMarkerKind.touristDestination`) con hoja de detalle al seleccionarlos y soporta rutas personalizadas desde GPS hasta un punto marcado en el mapa.
+- `DiscoverScreen`: al tocar un destino turístico con coordenadas válidas abre su ficha con vista previa en `GoogleMap`.
 - `RouteDetailScreen`, `TripInProgressScreen`, `AdminRouteEditorScreen` (con `onMapTap` para agregar paradas tocando el mapa), `DemoMapScreen` (primera pestaña de `DemoShellScreen`) y `DemoRouteDetailScreen` renderizan el mapa mediante `AppMapView` (`GoogleMap`).
+
+## 5. Configuración segura de API Key en Android
+
+La clave de Google Maps no se guarda en el repositorio. Para compilar en local con tiles reales en Android, agrega tu clave en `android/local.properties` (gitignored) o como variable de entorno:
+
+```properties
+GOOGLE_MAPS_API_KEY=TU_API_KEY_CON_RESTRICCION_ANDROID
+```
+
+En Google Cloud Console, restringe la clave por nombre de paquete (`com.bustrackapp`) y huella SHA-1/SHA-256 de tu keystore, habilitando **Maps SDK for Android**.
 
 La navegación principal vive en
 `lib/features/home/presentation/screens/main_shell_screen.dart` con una

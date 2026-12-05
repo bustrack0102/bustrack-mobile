@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/map/map_view.dart';
+import '../../../../core/map/models/app_map_marker.dart';
+import '../../../../core/map/models/geo_point.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_states.dart';
@@ -376,6 +379,92 @@ class _DestinoCard extends StatelessWidget {
 
   const _DestinoCard({required this.destino});
 
+  void _showDestinoDetail(BuildContext context) {
+    final point = GeoPoint(destino.latitud, destino.longitud);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surfaceWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.inputBorder,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(destino.nombre, style: AppTypography.titleMedium),
+                if (destino.categoria.isNotEmpty ||
+                    (destino.municipio?.isNotEmpty ?? false)) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      if (destino.categoria.isNotEmpty) destino.categoria,
+                      if (destino.municipio != null &&
+                          destino.municipio!.isNotEmpty)
+                        destino.municipio!,
+                    ].join(' · '),
+                    style: AppTypography.bodySmall,
+                  ),
+                ],
+                if (destino.descripcion != null &&
+                    destino.descripcion!.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(destino.descripcion!, style: AppTypography.bodySmall),
+                ],
+                if (destino.horarioVisita != null &&
+                    destino.horarioVisita!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Horario: ${destino.horarioVisita!}',
+                    style: AppTypography.bodySmall.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+                if (point.isUsable) ...[
+                  const SizedBox(height: 12),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: SizedBox(
+                      height: 180,
+                      child: AppMapView(
+                        initialCenter: point,
+                        initialZoom: 15.0,
+                        markers: [
+                          AppMapMarker(
+                            id: 'destino-${destino.id}',
+                            point: point,
+                            label: destino.nombre,
+                            subtitle: destino.categoria,
+                            kind: AppMapMarkerKind.touristDestination,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final details = [
@@ -384,66 +473,70 @@ class _DestinoCard extends StatelessWidget {
         destino.municipio!,
     ].join(' · ');
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceWhite,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.inputBorder),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.place_outlined,
-            color: AppColors.primary,
-            size: 28,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  destino.nombre,
-                  style: AppTypography.bodyMedium.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (details.isNotEmpty)
-                  Text(
-                    details,
-                    style: AppTypography.bodySmall.copyWith(fontSize: 11),
-                  ),
-                if (destino.descripcion != null &&
-                    destino.descripcion!.isNotEmpty)
-                  Text(
-                    destino.descripcion!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.bodySmall.copyWith(fontSize: 11),
-                  ),
-              ],
+    return InkWell(
+      onTap: () => _showDestinoDetail(context),
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceWhite,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.inputBorder),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.place_outlined,
+              color: AppColors.primary,
+              size: 28,
             ),
-          ),
-          if (destino.calificacionPromedio > 0)
-            Row(
-              children: [
-                const Icon(
-                  Icons.star_rounded,
-                  size: 15,
-                  color: AppColors.warning,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  destino.calificacionPromedio.toStringAsFixed(1),
-                  style: AppTypography.bodySmall.copyWith(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    destino.nombre,
+                    style: AppTypography.bodyMedium.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-              ],
+                  if (details.isNotEmpty)
+                    Text(
+                      details,
+                      style: AppTypography.bodySmall.copyWith(fontSize: 11),
+                    ),
+                  if (destino.descripcion != null &&
+                      destino.descripcion!.isNotEmpty)
+                    Text(
+                      destino.descripcion!,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.bodySmall.copyWith(fontSize: 11),
+                    ),
+                ],
+              ),
             ),
-        ],
+            if (destino.calificacionPromedio > 0)
+              Row(
+                children: [
+                  const Icon(
+                    Icons.star_rounded,
+                    size: 15,
+                    color: AppColors.warning,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    destino.calificacionPromedio.toStringAsFixed(1),
+                    style: AppTypography.bodySmall.copyWith(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }

@@ -8,6 +8,7 @@ import 'package:bustrack_mobile/features/demo/data/demo_mock_data.dart';
 import 'package:bustrack_mobile/features/demo/presentation/screens/demo_map_screen.dart';
 import 'package:bustrack_mobile/features/demo/presentation/screens/demo_route_detail_screen.dart';
 import 'package:bustrack_mobile/features/demo/presentation/screens/demo_shell_screen.dart';
+import 'package:bustrack_mobile/features/discover/presentation/screens/discover_screen.dart';
 import 'package:bustrack_mobile/features/routes/data/azure_catalog_remote_data_source.dart';
 import 'package:bustrack_mobile/features/routes/data/models/api_models.dart';
 import 'package:bustrack_mobile/features/routes/domain/models/route_stop.dart';
@@ -39,6 +40,40 @@ class _EmptyCatalog extends AzureCatalogRemoteDataSource {
   Future<List<EmpresaModel>> getEmpresas(
           {String? q, String? municipio}) async =>
       const [];
+}
+
+class _DestinationsCatalog extends AzureCatalogRemoteDataSource {
+  @override
+  Future<List<MedioTransporteModel>> getMediosTransporte() async => const [];
+
+  @override
+  Future<List<EmpresaModel>> getEmpresas(
+          {String? q, String? municipio}) async =>
+      const [];
+
+  @override
+  Future<List<DestinoTuristicoModel>> getDestinos({String? categoria}) async =>
+      [
+        DestinoTuristicoModel(
+          id: 'dest-1',
+          nombre: 'Basílica de Guadalupe',
+          categoria: 'Cultural',
+          municipio: 'Gustavo A. Madero',
+          descripcion: 'Recinto histórico en CDMX',
+          horarioVisita: '06:00 - 21:00',
+          latitud: 19.4847,
+          longitud: -99.1177,
+          calificacionPromedio: 4.8,
+        ),
+        DestinoTuristicoModel(
+          id: 'dest-sin-coords',
+          nombre: 'Destino sin coordenadas',
+          categoria: 'Otro',
+          latitud: 0.0,
+          longitud: 0.0,
+          calificacionPromedio: 0.0,
+        ),
+      ];
 }
 
 void main() {
@@ -210,6 +245,107 @@ void main() {
 
       expect(find.text('Secuencia de Paradas (1)'), findsOneWidget);
       expect(find.text('Nueva Parada #1'), findsOneWidget);
+    });
+
+    testWidgets('AppMapView deduplica marcadores y polilíneas repetidos por id',
+        (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: AppMapView(
+              markers: [
+                AppMapMarker(
+                  id: 'dup-m',
+                  point: GeoPoint(19.4326, -99.1332),
+                  label: 'Primero',
+                  kind: AppMapMarkerKind.stop,
+                ),
+                AppMapMarker(
+                  id: 'dup-m',
+                  point: GeoPoint(19.4350, -99.1350),
+                  label: 'Actualizado',
+                  kind: AppMapMarkerKind.touristDestination,
+                ),
+              ],
+              polylines: [
+                AppRoutePolyline(
+                  id: 'dup-p',
+                  points: [
+                    GeoPoint(19.4326, -99.1332),
+                    GeoPoint(19.4350, -99.1350),
+                  ],
+                  color: Colors.blue,
+                ),
+                AppRoutePolyline(
+                  id: 'dup-p',
+                  points: [
+                    GeoPoint(19.4400, -99.1400),
+                    GeoPoint(19.4450, -99.1450),
+                  ],
+                  color: Colors.orange,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      final googleMap = tester.widget<GoogleMap>(find.byType(GoogleMap));
+      expect(googleMap.markers.length, 1);
+      expect(googleMap.markers.first.infoWindow.title, 'Actualizado');
+      expect(googleMap.polylines.length, 1);
+      expect(googleMap.polylines.first.color, Colors.orange);
+    });
+
+    testWidgets(
+        'ExploreRoutesScreen muestra marcadores de destinos API válidos y abre su detalle al tocarlos',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ExploreRoutesScreen(
+            repository: _EmptyRepo(),
+            catalogSource: _DestinationsCatalog(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final googleMap = tester.widget<GoogleMap>(find.byType(GoogleMap));
+      expect(
+        googleMap.markers.any((m) => m.markerId.value == 'destino-dest-1'),
+        isTrue,
+      );
+      expect(
+        googleMap.markers
+            .any((m) => m.markerId.value == 'destino-dest-sin-coords'),
+        isFalse,
+      );
+
+      final destMarker = googleMap.markers
+          .firstWhere((m) => m.markerId.value == 'destino-dest-1');
+      destMarker.onTap?.call();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Basílica de Guadalupe'), findsOneWidget);
+      expect(find.text('Horario: 06:00 - 21:00'), findsOneWidget);
+      expect(find.text('Trazar ruta a este destino'), findsOneWidget);
+    });
+
+    testWidgets(
+        'DiscoverScreen abre detalle con vista de GoogleMap al tocar un destino turístico',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DiscoverScreen(dataSource: _DestinationsCatalog()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Basílica de Guadalupe'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(GoogleMap), findsOneWidget);
+      expect(find.text('Horario: 06:00 - 21:00'), findsOneWidget);
     });
   });
 }

@@ -14,12 +14,15 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_buttons.dart';
 import '../../../../core/widgets/app_states.dart';
 import '../../../history/domain/journey_history_service.dart';
+import '../../../trip/domain/stop_proximity_service.dart';
+import '../../../trip/presentation/screens/trip_in_progress_screen.dart';
+import '../../data/azure_catalog_remote_data_source.dart';
 import '../../data/azure_route_repository.dart';
 import '../../data/models/api_models.dart';
+import '../../domain/models/custom_map_route.dart';
 import '../../domain/models/route_stop.dart';
 import '../../domain/models/transport_route.dart';
 import '../../domain/repositories/route_repository.dart';
-import '../../../trip/domain/stop_proximity_service.dart';
 import '../widgets/parada_autocomplete_field.dart';
 import '../widgets/route_card.dart';
 import '../widgets/stop_detail_sheet.dart';
@@ -28,12 +31,14 @@ import 'route_detail_screen.dart';
 /// Pantalla 6 – Buscador de rutas / Explorar con mapa interactivo.
 class ExploreRoutesScreen extends StatefulWidget {
   final RouteRepository? repository;
+  final AzureCatalogRemoteDataSource? catalogSource;
   final JourneyHistoryService? historyService;
   final LocationService? locationService;
 
   const ExploreRoutesScreen({
     super.key,
     this.repository,
+    this.catalogSource,
     this.historyService,
     this.locationService,
   });
@@ -54,11 +59,14 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
   ParadaModel? _destinationParada;
 
   List<TransportRoute> _routes = const [];
+  List<DestinoTuristicoModel> _destinos = const [];
   TransportRoute? _selectedRoute;
   TransportMode? _selectedMode;
   String? _detailLoadingId;
   GeoPoint? _userLocation;
   GeoPoint? _mapDestination;
+  CustomMapRoute? _customRoute;
+  bool _isBuildingCustomRoute = false;
   Timer? _proximityTimer;
   bool _arrivalNotified = false;
   StopProximityService _proximityService =
@@ -77,6 +85,23 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
     // La carga inicial no debe centrar el mapa en una ruta arbitraria:
     // se conserva la vista general de CDMX e Hidalgo.
     _loadRoutes(fitMap: false);
+    _loadDestinos();
+  }
+
+  Future<void> _loadDestinos() async {
+    final catalog = widget.catalogSource ??
+        (_repository is AzureRouteRepository
+            ? AzureCatalogRemoteDataSource()
+            : null);
+    if (catalog == null) return;
+
+    try {
+      final destinos = await catalog.getDestinos();
+      if (!mounted) return;
+      setState(() => _destinos = destinos);
+    } catch (_) {
+      // Los destinos en el mapa son complementarios; no bloquean la carga de rutas.
+    }
   }
 
   @override
@@ -253,19 +278,33 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
     final result = await _locationService.requestCurrentPosition();
     if (!mounted) return;
 
-    if (result.isGranted) {
+    if (result.isGranted && result.position != null) {
+      final position = result.position!;
       setState(() {
-        _userLocation = result.position;
+        _userLocation = position;
         _originParada = null;
         _arrivalNotified = false;
         _originController.text = 'Mi ubicación';
+        if (_mapDestination != null) {
+          _customRoute = CustomMapRoute.direct(
+            origin: position,
+            destination: _mapDestination!,
+          );
+        }
       });
       _evaluateMapDestinationProximity();
       if (_mapDestination != null) {
         _startProximityMonitoring();
+        _fitCustomRoute();
+        unawaited(
+          _enrichCustomRouteWithBusTrackApi(
+            origin: position,
+            destination: _mapDestination!,
+          ),
+        );
       } else if (_selectedRoute == null ||
           _selectedRoute!.polylinePoints.isEmpty) {
-        unawaited(_mapController.moveTo(result.position!, zoom: 14.5));
+        unawaited(_mapController.moveTo(position, zoom: 14.5));
       }
       return;
     }
@@ -286,6 +325,7 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
   }
 
   void _onMapTap(GeoPoint point) {
+    final existingOrigin = _userLocation;
     setState(() {
       _mapDestination = point;
       _destinationParada = null;
@@ -293,9 +333,188 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
       _proximityService = StopProximityService(triggerRadiusMeters: 25);
       _destinationController.text =
           'Destino en mapa (${point.latitude.toStringAsFixed(4)}, ${point.longitude.toStringAsFixed(4)})';
+      if (existingOrigin != null) {
+        _customRoute = CustomMapRoute.direct(
+          origin: existingOrigin,
+          destination: point,
+        );
+      }
     });
-    _evaluateMapDestinationProximity();
-    _startProximityMonitoring();
+
+    if (existingOrigin != null) {
+      _evaluateMapDestinationProximity();
+      _startProximityMonitoring();
+      _fitCustomRoute();
+      unawaited(
+        _enrichCustomRouteWithBusTrackApi(
+          origin: existingOrigin,
+          destination: point,
+        ),
+      );
+    } else {
+      unawaited(_acquireLocationAndGenerateCustomRoute(point));
+    }
+  }
+
+  Future<void> _acquireLocationAndGenerateCustomRoute(
+    GeoPoint destination,
+  ) async {
+    final result = await _locationService.requestCurrentPosition();
+    if (!mounted) return;
+    if (_mapDestination?.latitude != destination.latitude ||
+        _mapDestination?.longitude != destination.longitude) {
+      return;
+    }
+
+    if (result.isGranted && result.position != null) {
+      final position = result.position!;
+      setState(() {
+        _userLocation = position;
+        _originParada = null;
+        _arrivalNotified = false;
+        _originController.text = 'Mi ubicación';
+        _customRoute = CustomMapRoute.direct(
+          origin: position,
+          destination: destination,
+        );
+      });
+      _evaluateMapDestinationProximity();
+      _startProximityMonitoring();
+      _fitCustomRoute();
+      await _enrichCustomRouteWithBusTrackApi(
+        origin: position,
+        destination: destination,
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.secondary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        content: Text(
+          '${result.message} Activa tu ubicación GPS para trazar la ruta personalizada.',
+          style: AppTypography.bodySmall.copyWith(
+            color: AppColors.surfaceWhite,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _enrichCustomRouteWithBusTrackApi({
+    required GeoPoint origin,
+    required GeoPoint destination,
+  }) async {
+    final repository = _repository;
+    final catalog = widget.catalogSource ??
+        (repository is AzureRouteRepository
+            ? AzureCatalogRemoteDataSource()
+            : null);
+    if (catalog == null) return;
+
+    setState(() => _isBuildingCustomRoute = true);
+    try {
+      final results = await Future.wait([
+        catalog.getParadasCercanas(
+          lat: origin.latitude,
+          lng: origin.longitude,
+          radioKm: 2.0,
+        ),
+        catalog.getParadasCercanas(
+          lat: destination.latitude,
+          lng: destination.longitude,
+          radioKm: 2.0,
+        ),
+      ]);
+      if (!mounted) return;
+
+      final originStops = results[0];
+      final destStops = results[1];
+      TransportRoute? matched;
+      ParadaModel? originStop;
+      ParadaModel? destStop;
+
+      if (originStops.isNotEmpty &&
+          destStops.isNotEmpty &&
+          originStops.first.id != destStops.first.id &&
+          repository is AzureRouteRepository) {
+        originStop = originStops.first;
+        destStop = destStops.first;
+        final alternatives = await repository.searchAlternatives(
+          paradaOrigenId: originStop.id,
+          paradaDestinoId: destStop.id,
+        );
+        if (alternatives.isNotEmpty) {
+          matched = await repository.getRouteById(alternatives.first.id) ??
+              alternatives.first;
+        }
+      }
+      if (!mounted) return;
+      if (_userLocation != origin || _mapDestination != destination) {
+        setState(() => _isBuildingCustomRoute = false);
+        return;
+      }
+
+      final direct = CustomMapRoute.direct(
+        origin: origin,
+        destination: destination,
+      );
+      setState(() {
+        _isBuildingCustomRoute = false;
+        if (matched != null && originStop != null && destStop != null) {
+          final originStopPoint =
+              GeoPoint(originStop.latitud, originStop.longitud);
+          final destStopPoint = GeoPoint(destStop.latitud, destStop.longitud);
+          _customRoute = CustomMapRoute(
+            origin: origin,
+            destination: destination,
+            directDistanceKm: matched.distanceKm ?? direct.directDistanceKm,
+            estimatedWalkingMinutes: matched.estimatedDurationMinutes ??
+                direct.estimatedWalkingMinutes,
+            matchedRoute: matched,
+            originStopName: originStop.nombre,
+            destinationStopName: destStop.nombre,
+            walkToOriginStop:
+                originStopPoint.isUsable ? [origin, originStopPoint] : const [],
+            walkFromDestinationStop: destStopPoint.isUsable
+                ? [destStopPoint, destination]
+                : const [],
+          );
+          _selectedRoute = matched;
+        }
+      });
+      if (matched != null) _fitCustomRoute();
+    } catch (_) {
+      if (mounted) setState(() => _isBuildingCustomRoute = false);
+    }
+  }
+
+  void _fitCustomRoute() {
+    final custom = _customRoute;
+    if (custom == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _mapController.fitPoints(
+        custom.allPoints,
+        padding: const EdgeInsets.fromLTRB(48, 96, 48, 220),
+      );
+    });
+  }
+
+  void _clearCustomRoute() {
+    _proximityTimer?.cancel();
+    _proximityTimer = null;
+    setState(() {
+      _mapDestination = null;
+      _customRoute = null;
+      _arrivalNotified = false;
+      _isBuildingCustomRoute = false;
+      if (_destinationController.text.startsWith('Destino en mapa')) {
+        _destinationController.clear();
+      }
+    });
   }
 
   void _startProximityMonitoring() {
@@ -349,9 +568,13 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
   }
 
   List<AppMapMarker> _buildMapMarkers(TransportRoute? route) {
-    final markers =
-        route == null ? <AppMapMarker>[] : _buildMarkers(route).toList();
-    if (route == null && _userLocation != null) {
+    final custom = _customRoute;
+    final effectiveRoute = custom != null ? custom.matchedRoute : route;
+
+    final markers = effectiveRoute == null
+        ? <AppMapMarker>[]
+        : _buildMarkers(effectiveRoute).toList();
+    if (effectiveRoute == null && _userLocation != null) {
       markers.add(
         AppMapMarker(
           id: 'user-location',
@@ -371,10 +594,173 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
         ),
       );
     }
+    if (custom == null) {
+      for (final destino in _destinos) {
+        final point = GeoPoint(destino.latitud, destino.longitud);
+        if (!point.isUsable) continue;
+        final subtitle = [
+          if (destino.categoria.isNotEmpty) destino.categoria,
+          if (destino.municipio != null && destino.municipio!.isNotEmpty)
+            destino.municipio!,
+        ].join(' · ');
+        markers.add(
+          AppMapMarker(
+            id: 'destino-${destino.id}',
+            point: point,
+            label: destino.nombre,
+            subtitle: subtitle.isEmpty ? null : subtitle,
+            kind: AppMapMarkerKind.touristDestination,
+          ),
+        );
+      }
+    }
     return markers;
   }
 
+  void _showDestinationSheet(DestinoTuristicoModel destino) {
+    final point = GeoPoint(destino.latitud, destino.longitud);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surfaceWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.inputBorder,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: AppColors.tertiary,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.place_rounded,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(destino.nombre,
+                              style: AppTypography.titleMedium),
+                          if (destino.categoria.isNotEmpty ||
+                              (destino.municipio?.isNotEmpty ?? false))
+                            Text(
+                              [
+                                if (destino.categoria.isNotEmpty)
+                                  destino.categoria,
+                                if (destino.municipio != null &&
+                                    destino.municipio!.isNotEmpty)
+                                  destino.municipio!,
+                              ].join(' · '),
+                              style: AppTypography.bodySmall,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (destino.descripcion != null &&
+                    destino.descripcion!.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(destino.descripcion!, style: AppTypography.bodySmall),
+                ],
+                if (destino.horarioVisita != null &&
+                    destino.horarioVisita!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Horario: ${destino.horarioVisita!}',
+                    style: AppTypography.bodySmall.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                AppPrimaryButton(
+                  text: 'Trazar ruta a este destino',
+                  icon: Icons.directions_rounded,
+                  height: 46,
+                  onPressed: () {
+                    Navigator.of(sheetContext).pop();
+                    if (point.isUsable) {
+                      _onMapTap(point);
+                      setState(() {
+                        _destinationController.text = destino.nombre;
+                      });
+                    } else {
+                      setState(() {
+                        _destinationController.text = destino.nombre;
+                      });
+                      _loadRoutes(recordSearch: true);
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   List<AppRoutePolyline> _buildMapPolylines(TransportRoute? route) {
+    final custom = _customRoute;
+    if (custom != null) {
+      final matched = custom.matchedRoute;
+      if (matched != null) {
+        return [
+          if (custom.walkToOriginStop.length >= 2)
+            AppRoutePolyline(
+              id: 'custom-walk-origin',
+              points: custom.walkToOriginStop,
+              color: AppColors.secondary,
+              strokeWidth: 4.0,
+            ),
+          AppRoutePolyline(
+            id: matched.id,
+            points: matched.polylinePoints,
+            color: AppColors.primary,
+          ),
+          if (custom.walkFromDestinationStop.length >= 2)
+            AppRoutePolyline(
+              id: 'custom-walk-destination',
+              points: custom.walkFromDestinationStop,
+              color: AppColors.secondary,
+              strokeWidth: 4.0,
+            ),
+        ];
+      }
+      return [
+        AppRoutePolyline(
+          id: 'custom-local-route',
+          points: [custom.origin, custom.destination],
+          color: AppColors.secondary,
+        ),
+      ];
+    }
+
     final polylines = <AppRoutePolyline>[
       if (route != null)
         AppRoutePolyline(
@@ -464,94 +850,117 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
     final selectedRoute = _selectedRoute;
 
     return Scaffold(
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: AppMapView(
-              controllerService: _mapController,
-              // Vista inicial neutral que abarca CDMX e Hidalgo. No depende
-              // de permisos GPS ni de una parada o ruta arbitraria.
-              fitPoints: MapConfig.coverageBoundsCorners,
-              markers: _buildMapMarkers(selectedRoute),
-              polylines: _buildMapPolylines(selectedRoute),
-              onMapTap: _onMapTap,
-              onMarkerTap: (marker) {
-                if (marker.kind == AppMapMarkerKind.userLocation) return;
-                final route = _selectedRoute;
-                if (route != null) {
-                  final stop = route.orderedStops
-                      .where(
-                          (s) => s.id == marker.id || marker.id.contains(s.id))
-                      .firstOrNull;
-                  if (stop != null) {
-                    showModalBottomSheet<void>(
-                      context: context,
-                      backgroundColor: Colors.transparent,
-                      builder: (_) => StopDetailSheet(
-                        stop: stop,
-                        routeName: route.name,
-                        companyName: route.companyName,
-                        fareMxn: route.fareMxn,
-                        scheduleText: '05:30 - 23:00',
-                        onSetAsOrigin: () {
-                          _originController.text = stop.name;
-                          Navigator.of(context).pop();
-                          _loadRoutes(recordSearch: true);
-                        },
-                        onSetAsDestination: () {
-                          _destinationController.text = stop.name;
-                          Navigator.of(context).pop();
-                          _loadRoutes(recordSearch: true);
-                        },
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: AppMapView(
+                  controllerService: _mapController,
+                  // Vista inicial neutral que abarca CDMX e Hidalgo. No depende
+                  // de permisos GPS ni de una parada o ruta arbitraria.
+                  fitPoints: MapConfig.coverageBoundsCorners,
+                  markers: _buildMapMarkers(selectedRoute),
+                  polylines: _buildMapPolylines(selectedRoute),
+                  onMapTap: _onMapTap,
+                  onMarkerTap: (marker) {
+                    if (marker.kind == AppMapMarkerKind.userLocation) return;
+                    if (marker.kind == AppMapMarkerKind.touristDestination) {
+                      final destino = _destinos
+                          .where((d) => 'destino-${d.id}' == marker.id)
+                          .firstOrNull;
+                      if (destino != null) {
+                        _showDestinationSheet(destino);
+                        return;
+                      }
+                    }
+                    final route = _selectedRoute;
+                    if (route != null) {
+                      final stop = route.orderedStops
+                          .where((s) =>
+                              s.id == marker.id || marker.id.contains(s.id))
+                          .firstOrNull;
+                      if (stop != null) {
+                        showModalBottomSheet<void>(
+                          context: context,
+                          backgroundColor: Colors.transparent,
+                          builder: (_) => StopDetailSheet(
+                            stop: stop,
+                            routeName: route.name,
+                            companyName: route.companyName,
+                            fareMxn: route.fareMxn,
+                            scheduleText: '05:30 - 23:00',
+                            onSetAsOrigin: () {
+                              _originController.text = stop.name;
+                              Navigator.of(context).pop();
+                              _loadRoutes(recordSearch: true);
+                            },
+                            onSetAsDestination: () {
+                              _destinationController.text = stop.name;
+                              Navigator.of(context).pop();
+                              _loadRoutes(recordSearch: true);
+                            },
+                          ),
+                        );
+                        return;
+                      }
+                    }
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        behavior: SnackBarBehavior.floating,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        content: Text(marker.label),
                       ),
                     );
-                    return;
-                  }
-                }
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    behavior: SnackBarBehavior.floating,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    content: Text(marker.label),
+                  },
+                ),
+              ),
+              Positioned(
+                right: 12,
+                bottom: constraints.maxHeight * 0.22 + 12,
+                child: _buildMapControls(),
+              ),
+              if (_isLoading)
+                const Positioned.fill(
+                  child: IgnorePointer(
+                    ignoring: true,
+                    child: Center(child: CircularProgressIndicator()),
                   ),
-                );
-              },
-            ),
-          ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                child: _isSearchExpanded
-                    ? _buildSearchPanel()
-                    : _buildCollapsedSearchBar(),
+                ),
+              DraggableScrollableSheet(
+                initialChildSize: _errorMessage != null ? 0.26 : 0.20,
+                minChildSize: 0.12,
+                maxChildSize: 0.82,
+                builder: (context, scrollController) {
+                  return _buildResultsSheet(scrollController);
+                },
               ),
-            ),
-          ),
-          Positioned(
-            right: 12,
-            bottom: MediaQuery.of(context).size.height * 0.24,
-            child: _buildMapControls(),
-          ),
-          if (_isLoading)
-            const Positioned.fill(
-              child: IgnorePointer(
-                ignoring: true,
-                child: Center(child: CircularProgressIndicator()),
+              SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        child: _isSearchExpanded
+                            ? _buildSearchPanel()
+                            : _buildCollapsedSearchBar(),
+                      ),
+                      if (_customRoute != null && !_isSearchExpanded) ...[
+                        const SizedBox(height: 8),
+                        _buildCustomRouteCard(_customRoute!),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-            ),
-          DraggableScrollableSheet(
-            initialChildSize: _errorMessage != null ? 0.26 : 0.20,
-            minChildSize: 0.12,
-            maxChildSize: 0.82,
-            builder: (context, scrollController) {
-              return _buildResultsSheet(scrollController);
-            },
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -807,9 +1216,140 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
         _MapControlButton(
           icon: Icons.center_focus_strong_rounded,
           tooltip: 'Centrar ruta',
-          onPressed: () => _fitSelectedRoute(),
+          onPressed: () {
+            if (_customRoute != null) {
+              _fitCustomRoute();
+            } else {
+              _fitSelectedRoute();
+            }
+          },
         ),
       ],
+    );
+  }
+
+  Widget _buildCustomRouteCard(CustomMapRoute custom) {
+    final matched = custom.matchedRoute;
+    final badgeText = matched != null
+        ? '${matched.code} · ${custom.distanceLabel}'
+        : '${custom.distanceLabel} · ~${custom.estimatedWalkingMinutes} min';
+
+    final subtitleText = matched != null
+        ? 'GPS → ${custom.originStopName ?? 'Parada'} → '
+            '${custom.destinationStopName ?? 'Parada'} → Punto marcado'
+        : 'Trazo directo desde GPS al punto marcado en el mapa';
+
+    return Material(
+      key: const ValueKey('custom-route-card'),
+      color: AppColors.surfaceWhite,
+      elevation: 6,
+      shadowColor: const Color(0x24000000),
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: AppColors.secondary.withValues(alpha: 0.35),
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.alt_route_rounded,
+                  color: AppColors.secondary,
+                  size: 18,
+                ),
+                const SizedBox(width: 6),
+                const Expanded(
+                  child: Text(
+                    'Ruta personalizada',
+                    style: AppTypography.titleSmall,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: AppColors.tertiary,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    badgeText,
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 10,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Limpiar ruta personalizada',
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  onPressed: _clearCustomRoute,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitleText,
+              style: AppTypography.bodySmall,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            if (_isBuildingCustomRoute) ...[
+              const SizedBox(height: 6),
+              const LinearProgressIndicator(minHeight: 2),
+            ],
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _fitCustomRoute,
+                    icon:
+                        const Icon(Icons.center_focus_strong_rounded, size: 16),
+                    label: const Text('Centrar'),
+                    style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => TripInProgressScreen(
+                            route: custom.toTripRoute(),
+                            historyService: _historyService,
+                            locationService: _locationService,
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.directions_rounded, size: 16),
+                    label: const Text('Iniciar viaje'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: AppColors.surfaceWhite,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 

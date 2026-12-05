@@ -220,6 +220,14 @@ Los endpoints fueron probados después de la corrección:
   - **Riesgos:** No se emite certificación ni PDF. La matriz no alcanza 22/22 en ninguna versión y el profiling no es release real. OSV Pub no cubre dependencias Gradle/nativas. No se hizo commit, push ni publicación en Google Play.
   - **Relación con otros repositorios:** Sin cambios en `bustrack-api`, Azure, Cosmos DB, Firebase ni Google Play.
 
+- **2026-12-04 (Ruta personalizada GPS → punto marcado en Google Maps):**
+  - **Decisión:** Agregar soporte completo de ruta personalizada en `ExploreRoutesScreen` mediante el modelo `CustomMapRoute` (`lib/features/routes/domain/models/custom_map_route.dart`). Al tocar un punto en el mapa, si el usuario aún no activó su GPS, la pantalla solicita la ubicación en primer plano; con ambos puntos traza la ruta en Google Maps, intenta enlazar paradas cercanas y alternativas reales de BusTrack (`getParadasCercanas` + `searchAlternatives`) sin inventar trazos falsos, muestra una tarjeta flotante (`Ruta personalizada`) con distancia, tiempo estimado, botones `Centrar`, `Iniciar viaje` (abre `TripInProgressScreen`) y `Limpiar`.
+  - **Motivo:** Permitir generar una ruta personalizada directamente desde la pantalla principal del mapa combinando ubicación GPS y destino tocado en el mapa.
+  - **Archivos afectados:** `lib/features/routes/domain/models/custom_map_route.dart`, `lib/features/routes/presentation/screens/explore_routes_screen.dart`, `test/core/map/custom_map_route_test.dart`, `Memoria.md`.
+  - **Estado:** Validado con `dart format`, `flutter analyze` y `flutter test`.
+  - **Riesgos:** Ninguno en seguridad o privacidad; la ubicación sigue siendo solo en primer plano y bajo consentimiento explícito.
+  - **Relación con otros repositorios:** Consume endpoints existentes de `bustrack-api` (`/api/v1/paradas/cercanas` y `/api/v1/rutas/buscar`) cuando hay conectividad.
+
 - **2026-12-04 (Migración completa del mapa a Google Maps API y pantalla principal Map-First):**
   - **Decisión:** Reemplazar completamente `flutter_map` + `latlong2` (OpenStreetMap) por `google_maps_flutter` (`^2.20.1`, Google Maps SDK) en `lib/core/map/`, inyectar la API Key de Android mediante Gradle (`GOOGLE_MAPS_API_KEY` en entorno, `android/key.properties` o `android/local.properties` hacia `manifestPlaceholders["googleMapsApiKey"]` en `AndroidManifest.xml`), minimizar por defecto el buscador de rutas y la hoja de resultados en `ExploreRoutesScreen` para que el mapa sea lo primero y predominante en la pantalla principal, habilitar toque en el mapa en `AdminRouteEditorScreen`, poner `DemoMapScreen` como primera pestaña en `DemoShellScreen` y añadir vista previa de mapa en `DemoRouteDetailScreen`.
   - **Motivo:** Solicitud explícita del usuario de usar completamente el API de Google Maps y priorizar la vista del mapa en la pantalla principal sin exponer secretos en el repositorio.

@@ -44,14 +44,70 @@ class AppMapView extends StatefulWidget {
 
 class _AppMapViewState extends State<AppMapView> {
   MapControllerService? _ownedController;
+  late Set<Marker> _googleMarkers;
+  late Set<Polyline> _googlePolylines;
 
   MapControllerService get _effectiveController =>
       widget.controllerService ?? (_ownedController ??= MapControllerService());
 
   @override
+  void initState() {
+    super.initState();
+    _syncMapOverlays();
+  }
+
+  @override
+  void didUpdateWidget(covariant AppMapView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.markers, widget.markers) ||
+        !identical(oldWidget.polylines, widget.polylines) ||
+        oldWidget.onMarkerTap != widget.onMarkerTap) {
+      _syncMapOverlays();
+    }
+  }
+
+  @override
   void dispose() {
     _ownedController?.dispose();
     super.dispose();
+  }
+
+  void _syncMapOverlays() {
+    final markersById = <String, Marker>{};
+    for (final marker in widget.markers) {
+      if (!marker.point.isUsable) continue;
+      markersById[marker.id] = Marker(
+        markerId: MarkerId(marker.id),
+        position: marker.point.toLatLng(),
+        icon: _markerDescriptor(marker.kind),
+        infoWindow: InfoWindow(
+          title: marker.label,
+          snippet: marker.subtitle,
+        ),
+        onTap: widget.onMarkerTap == null
+            ? null
+            : () => widget.onMarkerTap!(marker),
+      );
+    }
+    _googleMarkers = markersById.values.toSet();
+
+    final polylinesById = <String, Polyline>{};
+    for (final polyline in widget.polylines) {
+      if (!polyline.hasValidPoints) continue;
+      polylinesById[polyline.id] = Polyline(
+        polylineId: PolylineId(polyline.id),
+        points: polyline.points
+            .where((point) => point.isUsable)
+            .map((point) => point.toLatLng())
+            .toList(),
+        color: polyline.color,
+        width: polyline.strokeWidth.round().clamp(2, 12),
+        jointType: JointType.round,
+        startCap: Cap.roundCap,
+        endCap: Cap.roundCap,
+      );
+    }
+    _googlePolylines = polylinesById.values.toSet();
   }
 
   BitmapDescriptor _markerDescriptor(AppMapMarkerKind kind) {
@@ -61,6 +117,8 @@ class _AppMapViewState extends State<AppMapView> {
       case AppMapMarkerKind.destination:
         return BitmapDescriptor.defaultMarkerWithHue(
             BitmapDescriptor.hueOrange);
+      case AppMapMarkerKind.touristDestination:
+        return BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueCyan);
       case AppMapMarkerKind.stopCurrent:
         return BitmapDescriptor.defaultMarkerWithHue(
             BitmapDescriptor.hueOrange);
@@ -74,46 +132,6 @@ class _AppMapViewState extends State<AppMapView> {
       case AppMapMarkerKind.stop:
         return BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRose);
     }
-  }
-
-  Set<Marker> _buildMarkers() {
-    return widget.markers
-        .where((marker) => marker.point.isUsable)
-        .map(
-          (marker) => Marker(
-            markerId: MarkerId(marker.id),
-            position: marker.point.toLatLng(),
-            icon: _markerDescriptor(marker.kind),
-            infoWindow: InfoWindow(
-              title: marker.label,
-              snippet: marker.subtitle,
-            ),
-            onTap: widget.onMarkerTap == null
-                ? null
-                : () => widget.onMarkerTap!(marker),
-          ),
-        )
-        .toSet();
-  }
-
-  Set<Polyline> _buildPolylines() {
-    return widget.polylines
-        .where((polyline) => polyline.hasValidPoints)
-        .map(
-          (polyline) => Polyline(
-            polylineId: PolylineId(polyline.id),
-            points: polyline.points
-                .where((point) => point.isUsable)
-                .map((point) => point.toLatLng())
-                .toList(),
-            color: polyline.color,
-            width: polyline.strokeWidth.round().clamp(2, 12),
-            jointType: JointType.round,
-            startCap: Cap.roundCap,
-            endCap: Cap.roundCap,
-          ),
-        )
-        .toSet();
   }
 
   @override
@@ -132,8 +150,8 @@ class _AppMapViewState extends State<AppMapView> {
         MapConfig.minZoom,
         MapConfig.maxZoom,
       ),
-      markers: _buildMarkers(),
-      polylines: _buildPolylines(),
+      markers: _googleMarkers,
+      polylines: _googlePolylines,
       compassEnabled: true,
       rotateGesturesEnabled: false,
       tiltGesturesEnabled: false,

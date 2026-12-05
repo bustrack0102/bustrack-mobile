@@ -4,6 +4,7 @@ import 'geo_point.dart';
 enum AppMapMarkerKind {
   origin,
   destination,
+  touristDestination,
   stop,
   stopPrevious,
   stopCurrent,

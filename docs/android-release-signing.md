@@ -9,10 +9,10 @@
 | --- | --- |
 | Flutter | stable (probado con 3.47.8) |
 | Dart | 3.13.7 |
-| Java | 17 (Temurin) |
-| Gradle | 9.5.0 |
-| Android Gradle Plugin | 9.1.1 |
-| Kotlin | 2.4.0 |
+| Java | 17 (Temurin CI) / 21 (JBR de Android Studio local) |
+| Gradle | 9.5.0 (`android/gradle/wrapper/gradle-wrapper.properties`) |
+| Android Gradle Plugin | 9.3.1 (`android/settings.gradle.kts`) |
+| Kotlin | 2.4.20 (Kotlin Gradle Plugin aplicado en `android/settings.gradle.kts`) |
 | DSL Gradle | Kotlin (`build.gradle.kts`) |
 | `applicationId` / `namespace` | `com.bustrackapp` |
 | Ruta del proyecto Flutter | raíz del repositorio (`pubspec.yaml`) |
@@ -21,6 +21,24 @@
 
 La firma Release se toma de una **Upload Key** externa al repositorio. El modo Debug
 conserva la firma de depuración por defecto de Android.
+
+### 1.1 Mapa del repositorio (evita abrir el proyecto equivocado)
+
+- **Proyecto Flutter real:** raíz del repositorio (`pubspec.yaml`, `lib/`).
+- **Módulo Android real:** `android/`. Ese es el directorio que se abre como proyecto
+  Gradle en Android Studio cuando se compila de forma nativa.
+- **Legado Kotlin (solo referencia de migración):** `app/`, `settings.gradle.kts`,
+  `build.gradle.kts`, `gradlew`, `gradlew.bat`, `gradle/`, `detekt.yml` y
+  `gradle.properties` de la raíz. **No se compila** y no genera el APK/AAB: no lo abras
+  como proyecto Android ni lo uses para firmar. Su contenido se conserva por la spec
+  `specs/03-migracion-de-kotlin-a-flutter/`.
+- **No editar `android/local.properties`:** lo regenera Flutter en cada build
+  (`flutter.sdk`, `sdk.dir`, `flutter.versionName`, `flutter.versionCode`).
+
+> Nota de Kotlin integrado: `android/gradle.properties` mantiene
+> `android.builtInKotlin=false` a propósito. El Kotlin integrado de AGP 9.3.1 incluye
+> Kotlin 2.2.10, inferior al mínimo de Flutter 3.47.8 (2.2.20), por lo que la app usa el
+> Kotlin Gradle Plugin 2.4.20. Revisar esta decisión al subir AGP o Flutter.
 
 ## 2. Upload Key vs. Play App Signing
 

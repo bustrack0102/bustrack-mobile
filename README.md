@@ -45,9 +45,40 @@
 
 - **Framework:** Flutter 3.x / Dart.
 - **Cliente HTTP:** Dio 5.7.0.
-- **Seguridad y Persistencia:** Flutter Secure Storage 9.2.2.
-- **Mapas:** `flutter_map` 8.3.2 + `latlong2` 0.10.1 (OpenStreetMap).
+- **Seguridad y Persistencia:** Flutter Secure Storage 11.2.0.
+- **Mapas:** `flutter_map` 8.4.0 + `latlong2` 0.10.1 (OpenStreetMap).
 - **Backend:** ASP.NET Core 9 Web API desplegado en Azure Container Apps.
+
+---
+
+## 🚀 Compilación y ejecución local
+
+Requisitos: Flutter **3.47.8+** (Dart 3.13.7), JDK **17 o 21** y Android SDK con
+`platforms;android-36` y `build-tools;36.1.0`. Si Flutter no detecta Java, apunta al JBR
+de Android Studio:
+
+```bash
+flutter config --jdk-dir "<ruta>/Android Studio/jbr"
+flutter pub get
+flutter analyze
+flutter test
+flutter build apk --debug
+```
+
+Recomendaciones para evitar fallos de entorno:
+
+- Ejecuta siempre los comandos Flutter desde la **raíz** del repositorio (donde está
+  `pubspec.yaml`). El módulo Android real es `android/`.
+- **No abras el Gradle de la raíz** (`settings.gradle.kts` / `gradlew`): pertenece al
+  legado Kotlin y no genera el APK. Si usas Android Studio, abre `android/` solo para
+  depuración nativa.
+- No edites `android/local.properties`: Flutter lo regenera (incluye `versionCode`).
+- Un build **release** exige la upload key (`android/key.properties` o variables
+  `ANDROID_KEYSTORE_*`); ver `docs/android-release-signing.md`. Sin ella el build falla a
+  propósito con un mensaje claro.
+- En Windows, `dart format .` puede fallar por rutas largas dentro de `build/`. Usa
+  `scripts/check_mobile_quality.ps1`, que formatea solo `lib/`, `test/`,
+  `integration_test/` y `tool/`.
 
 ---
 

@@ -115,10 +115,10 @@ flowchart LR
 
 | Elemento | Valor documentado |
 |---|---|
-| Java | 17 (Temurin) |
+| Java | 17 (Temurin) o 21 (JBR de Android Studio) |
 | Gradle | 9.5.0 |
-| Android Gradle Plugin | 9.1.1 |
-| Kotlin | 2.4.0 |
+| Android Gradle Plugin | 9.3.1 |
+| Kotlin | 2.4.20 (Kotlin Gradle Plugin) |
 | DSL Gradle | Kotlin (`build.gradle.kts`) |
 | `applicationId` / `namespace` | `com.bustrackapp` |
 | Salida de release | `build/app/outputs/bundle/release/app-release.aab` |
@@ -157,7 +157,7 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.6
-  flutter_map: ^8.3.2
+  flutter_map: ^8.4.0
   latlong2: ^0.10.1
   geolocator: ^14.1.2
   dio: ^5.7.0

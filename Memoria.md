@@ -1,6 +1,6 @@
 # Memoria técnica — BusTrack Mobile
 
-> Registro vivo. No se borra historial. Última actualización: 2026-12-03.
+> Registro vivo. No se borra historial. Última actualización: 2026-12-06.
 
 ## 1. Diagnóstico crítico: HTTP 500 en consultas a Azure Cosmos DB for MongoDB vCore
 
@@ -285,3 +285,11 @@ Los endpoints fueron probados después de la corrección:
   - **Estado:** AAB generado en `build/app/outputs/bundle/release/app-release.aab` (53.3 MB); `jarsigner -verify` exit 0 (certificado `CN=XimenaGarcia, ...`). `flutter analyze` sin incidencias y `flutter test` 408/408 previos. Caché de Gradle limpiada tras el build.
   - **Riesgos:** La contraseña y el keystore deben respaldarse y no versionarse; para CI/Play faltan registrar los secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD` y `ANDROID_KEY_ALIAS`, y decidir el proveedor de tiles de producción (`BTRK_TILE_URL`). La validación en dispositivo/emulador sigue pendiente (no hay dispositivo conectado; solo un AVD de Wear OS).
   - **Relación con otros repositorios:** Sin cambios en `bustrack-api`, Azure, Cosmos DB, Firebase ni contratos; solo firma y compilación local.
+
+- **2026-12-06 (Sincronización con `origin/main` y saneamiento del entorno local):**
+  - **Decisión:** Traer los 3 commits nuevos de `origin/main` (fast-forward `d764101` → `a2d6e22`) descartando los cambios locales previos, que se respaldaron en `stash@{0}` (`git stash push -u`) antes de sincronizar. Se configuró `flutter config --jdk-dir` al JBR de Android Studio 21, se ejecutó `flutter clean` para eliminar artefactos residuales de `google_maps_flutter` y se regeneró `android/local.properties` (ahora `versionCode=11`).
+  - **Motivo:** Dejar el árbol de trabajo igual al remoto y eliminar la deriva del entorno (JAVA_HOME ausente, caché de plugins del mapa anterior, `local.properties` con `versionCode` viejo) que provocaba fallos de compilación local.
+  - **Archivos afectados:** `docs/android-release-signing.md` (versiones reales: AGP 9.3.1, Kotlin 2.4.20, Gradle 9.5.0; mapa de repositorio y nota de Kotlin integrado), `docs/documentacion-desarrollo-bustrack.md` (misma corrección de toolchain), `README.md` (sección de compilación local y versiones reales del stack), `scripts/check_mobile_quality.ps1` (formatea solo `lib/`, `test/`, `integration_test/` y `tool/`), `.gitignore` + `coverage/lcov.info` (se deja de versionar el artefacto de cobertura que `flutter test --coverage` reescribe), `Memoria.md`. Sin cambios en código de aplicación.
+  - **Estado:** `flutter analyze` sin incidencias; `flutter test` 408/408; `flutter build apk --debug` correcto; `dart format` 0 cambios en directorios de código; `scripts/check_sdd.ps1` → `SDD-OK`. Se evaluó migrar a Kotlin integrado de AGP 9 (`android.builtInKotlin=true`, sin KGP): el build falla porque AGP 9.3.1 incluye Kotlin 2.2.10 y Flutter 3.47.8 exige ≥ 2.2.20; la migración se revirtió y quedó documentada.
+  - **Riesgos:** La Upload Key local descrita el 2026-12-05 (`D:\bustrack-keys\bustrack-upload.jks` + `android/key.properties`) ya no existe en este equipo (la unidad `D:` no está montada), por lo que el build release/AAB queda bloqueado hasta restaurar la keystore o generar/registrar una nueva en Play Console. `flutter doctor` reporta `cmdline-tools` ausente y licencias Android sin verificar, aunque el build Android funciona. `dart format .` en Windows falla por rutas largas en `build/`; usar el script corregido o formatear los directorios de código. `pubspec.lock` del repo difiere del resuelto localmente con Flutter 3.47.8 (`test_api 0.7.12` vs `0.7.14`, `listen`), diferencia de SDK que se revirtió para no ensuciar el árbol.
+  - **Relación con otros repositorios:** Sin cambios en `bustrack-api`, Azure, Cosmos DB, Firebase, Google Play, workflows ni contratos de API. No se hizo commit ni push.

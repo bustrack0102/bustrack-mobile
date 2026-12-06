@@ -44,3 +44,5 @@ node_modules/
 .pub-cache/
 .pub/
 build/
+# Artefacto generado por `flutter test --coverage` (se publica desde CI, no se versiona)
+coverage/

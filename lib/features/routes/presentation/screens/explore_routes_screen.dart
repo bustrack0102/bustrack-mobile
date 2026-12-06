@@ -737,11 +737,13 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
               points: custom.walkToOriginStop,
               color: AppColors.secondary,
               strokeWidth: 4.0,
+              isApproximate: true,
             ),
           AppRoutePolyline(
             id: matched.id,
             points: matched.polylinePoints,
             color: AppColors.primary,
+            isApproximate: !matched.hasRegisteredGeometry,
           ),
           if (custom.walkFromDestinationStop.length >= 2)
             AppRoutePolyline(
@@ -749,6 +751,7 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
               points: custom.walkFromDestinationStop,
               color: AppColors.secondary,
               strokeWidth: 4.0,
+              isApproximate: true,
             ),
         ];
       }
@@ -757,6 +760,7 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
           id: 'custom-local-route',
           points: [custom.origin, custom.destination],
           color: AppColors.secondary,
+          isApproximate: true,
         ),
       ];
     }
@@ -767,12 +771,14 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
           id: route.id,
           points: route.polylinePoints,
           color: AppColors.primary,
+          isApproximate: !route.hasRegisteredGeometry,
         ),
       if (_userLocation != null && _mapDestination != null)
         AppRoutePolyline(
           id: 'custom-local-route',
           points: [_userLocation!, _mapDestination!],
           color: AppColors.secondary,
+          isApproximate: true,
         ),
     ];
     return polylines;

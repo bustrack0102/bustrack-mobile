@@ -2,4 +2,5 @@
 # key.alias.aliasDebug=
 # key.store.password.256b.from.env=
 # SIGNING_* solo CI via env.
-# GOOGLE_MAPS_API_KEY=TU_CLAVE_DE_GOOGLE_MAPS_AQUI (o en android/local.properties / env)
+# Mapas: se usa OpenStreetMap (flutter_map) y NO requiere clave de API.
+# OSRM opcional: BTRK_OSRM_ENABLED=true y BTRK_OSRM_BASE_URL=... vía --dart-define.

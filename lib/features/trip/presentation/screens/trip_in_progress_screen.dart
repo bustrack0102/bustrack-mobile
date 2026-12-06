@@ -133,6 +133,7 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
         id: '${widget.route.id}-full',
         points: widget.route.polylinePoints,
         color: AppColors.primary,
+        isApproximate: !widget.route.hasRegisteredGeometry,
       ),
     ];
 
@@ -149,6 +150,7 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
             points: traveled,
             color: AppColors.secondary,
             strokeWidth: 4,
+            isApproximate: true,
           ),
         );
       }

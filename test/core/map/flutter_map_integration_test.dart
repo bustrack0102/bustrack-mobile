@@ -17,8 +17,9 @@ import 'package:bustrack_mobile/features/routes/domain/repositories/route_reposi
 import 'package:bustrack_mobile/features/routes/presentation/screens/admin_route_editor_screen.dart';
 import 'package:bustrack_mobile/features/routes/presentation/screens/explore_routes_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:latlong2/latlong.dart';
 
 class _EmptyRepo implements RouteRepository {
   @override
@@ -76,19 +77,25 @@ class _DestinationsCatalog extends AzureCatalogRemoteDataSource {
       ];
 }
 
+PolylineLayer<Object> _polylineLayer(WidgetTester tester) {
+  return tester.widget<PolylineLayer<Object>>(
+    find.byWidgetPredicate((widget) => widget is PolylineLayer<Object>),
+  );
+}
+
 void main() {
-  group('Google Maps integration & Map-First UI', () {
-    test('MapConfig usa Google Maps como proveedor único', () {
-      expect(MapConfig.provider, MapProvider.googleMaps);
+  group('OpenStreetMap (flutter_map) integration & Map-First UI', () {
+    test('MapConfig usa OpenStreetMap como proveedor único', () {
+      expect(MapConfig.provider, MapProvider.openStreetMap);
+      expect(MapConfig.osmTileUrlTemplate, contains('openstreetmap.org'));
     });
 
-    test('GeoPoint convierte correctamente hacia y desde Google Maps LatLng',
-        () {
+    test('GeoPoint convierte correctamente hacia y desde latlong2 LatLng', () {
       const point = GeoPoint(19.4326, -99.1332);
-      final gLatLng = point.toLatLng();
-      expect(gLatLng, const LatLng(19.4326, -99.1332));
+      final latLng = point.toLatLng();
+      expect(latLng, const LatLng(19.4326, -99.1332));
 
-      final restored = GeoPoint.fromLatLng(gLatLng);
+      final restored = GeoPoint.fromLatLng(latLng);
       expect(restored.latitude, closeTo(19.4326, 1e-6));
       expect(restored.longitude, closeTo(-99.1332, 1e-6));
       expect(const GeoPoint(0, 0).isUsable, isFalse);
@@ -96,14 +103,12 @@ void main() {
     });
 
     test(
-        'MapControllerService actualiza cámara y maneja estado sin controlador',
+        'MapControllerService maneja estado y solicitudes sin controlador listo',
         () async {
       final service = MapControllerService();
       expect(service.isReady, isFalse);
 
-      service.updateCameraPosition(
-        const CameraPosition(target: LatLng(20.1, -98.7), zoom: 12.5),
-      );
+      await service.moveTo(const GeoPoint(20.1, -98.7), zoom: 12.5);
       expect(service.currentCenter.latitude, closeTo(20.1, 1e-6));
       expect(service.currentZoom, 12.5);
 
@@ -111,7 +116,6 @@ void main() {
         const GeoPoint(19.4326, -99.1332),
         const GeoPoint(20.1011, -98.7591),
       ]);
-      await service.moveTo(const GeoPoint(19.5, -99.0), zoom: 14.0);
       await service.zoomIn();
       await service.zoomOut();
       service.dispose();
@@ -119,7 +123,7 @@ void main() {
     });
 
     testWidgets(
-        'AppMapView renderiza GoogleMap y filtra marcadores y polilíneas válidos',
+        'AppMapView renderiza FlutterMap y filtra marcadores y polilíneas válidos',
         (tester) async {
       GeoPoint? tappedPoint;
       await tester.pumpWidget(
@@ -161,21 +165,35 @@ void main() {
           ),
         ),
       );
+      await tester.pump();
 
-      final googleMap = tester.widget<GoogleMap>(find.byType(GoogleMap));
-      expect(googleMap.markers.length, 1);
-      expect(googleMap.markers.first.markerId.value, 'valid-origin');
-      expect(googleMap.polylines.length, 1);
-      expect(googleMap.polylines.first.polylineId.value, 'valid-line');
-      expect(googleMap.zoomControlsEnabled, isFalse);
+      expect(find.byType(FlutterMap), findsOneWidget);
 
-      googleMap.onTap!(const LatLng(20.1011, -98.7591));
+      final tileLayer = tester.widget<TileLayer>(find.byType(TileLayer));
+      expect(tileLayer.urlTemplate, MapConfig.tileUrlTemplate);
+
+      final markerLayer = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
+      expect(markerLayer.markers.length, 1);
+      expect(
+        markerLayer.markers.first.key,
+        const ValueKey('marker-valid-origin'),
+      );
+
+      final polylineLayer = _polylineLayer(tester);
+      expect(polylineLayer.polylines.length, 1);
+      expect(polylineLayer.polylines.first.hitValue, 'valid-line');
+
+      final flutterMap = tester.widget<FlutterMap>(find.byType(FlutterMap));
+      flutterMap.options.onTap!(
+        const TapPosition(Offset.zero, null),
+        const LatLng(20.1011, -98.7591),
+      );
       expect(tappedPoint?.latitude, closeTo(20.1011, 1e-6));
       expect(tappedPoint?.longitude, closeTo(-98.7591, 1e-6));
     });
 
     testWidgets(
-        'ExploreRoutesScreen inicia con buscador minimizado para priorizar GoogleMap y permite expandirlo',
+        'ExploreRoutesScreen inicia con buscador minimizado para priorizar FlutterMap y permite expandirlo',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -184,7 +202,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(GoogleMap), findsOneWidget);
+      expect(find.byType(FlutterMap), findsOneWidget);
       expect(
           find.byKey(const ValueKey('collapsed-search-bar')), findsOneWidget);
       expect(find.byKey(const ValueKey('expanded-search-panel')), findsNothing);
@@ -207,7 +225,7 @@ void main() {
     });
 
     testWidgets(
-        'DemoShellScreen muestra DemoMapScreen primero y DemoRouteDetailScreen incluye GoogleMap',
+        'DemoShellScreen muestra DemoMapScreen primero y DemoRouteDetailScreen incluye FlutterMap',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -217,7 +235,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(DemoMapScreen), findsOneWidget);
-      expect(find.byType(GoogleMap), findsOneWidget);
+      expect(find.byType(FlutterMap), findsOneWidget);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -226,10 +244,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(GoogleMap), findsOneWidget);
+      expect(find.byType(FlutterMap), findsOneWidget);
     });
 
-    testWidgets('AdminRouteEditorScreen agrega parada al tocar GoogleMap',
+    testWidgets('AdminRouteEditorScreen agrega parada al tocar FlutterMap',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -289,12 +307,16 @@ void main() {
           ),
         ),
       );
+      await tester.pump();
 
-      final googleMap = tester.widget<GoogleMap>(find.byType(GoogleMap));
-      expect(googleMap.markers.length, 1);
-      expect(googleMap.markers.first.infoWindow.title, 'Actualizado');
-      expect(googleMap.polylines.length, 1);
-      expect(googleMap.polylines.first.color, Colors.orange);
+      final markerLayer = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
+      expect(markerLayer.markers.length, 1);
+      expect(markerLayer.markers.first.key, const ValueKey('marker-dup-m'));
+
+      final polylineLayer = _polylineLayer(tester);
+      expect(polylineLayer.polylines.length, 1);
+      expect(polylineLayer.polylines.first.hitValue, 'dup-p');
+      expect(polylineLayer.polylines.first.color, Colors.orange);
     });
 
     testWidgets(
@@ -310,20 +332,30 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final googleMap = tester.widget<GoogleMap>(find.byType(GoogleMap));
+      final markerLayer = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
       expect(
-        googleMap.markers.any((m) => m.markerId.value == 'destino-dest-1'),
+        markerLayer.markers.any(
+          (marker) => marker.key == const ValueKey('marker-destino-dest-1'),
+        ),
         isTrue,
       );
       expect(
-        googleMap.markers
-            .any((m) => m.markerId.value == 'destino-dest-sin-coords'),
+        markerLayer.markers.any(
+          (marker) =>
+              marker.key == const ValueKey('marker-destino-dest-sin-coords'),
+        ),
         isFalse,
       );
 
-      final destMarker = googleMap.markers
-          .firstWhere((m) => m.markerId.value == 'destino-dest-1');
-      destMarker.onTap?.call();
+      final mapView = tester.widget<AppMapView>(find.byType(AppMapView));
+      mapView.onMarkerTap!(
+        const AppMapMarker(
+          id: 'destino-dest-1',
+          point: GeoPoint(19.4847, -99.1177),
+          label: 'Basílica de Guadalupe',
+          kind: AppMapMarkerKind.touristDestination,
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('Basílica de Guadalupe'), findsOneWidget);
@@ -332,7 +364,7 @@ void main() {
     });
 
     testWidgets(
-        'DiscoverScreen abre detalle con vista de GoogleMap al tocar un destino turístico',
+        'DiscoverScreen abre detalle con vista de FlutterMap al tocar un destino turístico',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -344,7 +376,7 @@ void main() {
       await tester.tap(find.text('Basílica de Guadalupe'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(GoogleMap), findsOneWidget);
+      expect(find.byType(FlutterMap), findsOneWidget);
       expect(find.text('Horario: 06:00 - 21:00'), findsOneWidget);
     });
   });

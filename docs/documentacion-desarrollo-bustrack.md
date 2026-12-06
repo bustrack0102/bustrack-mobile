@@ -105,7 +105,7 @@ flowchart LR
 | Lenguaje | Dart `>=3.0.0 <4.0.0` | Código de la app. |
 | Cliente HTTP | `dio ^5.7.0` | Peticiones REST, interceptores y manejo de errores. |
 | Almacenamiento seguro | `flutter_secure_storage 11.2.0` | Tokens JWT y datos mínimos de sesión. |
-| Mapas | `flutter_map ^8.3.2` + `latlong2 ^0.10.1` | Mapa interactivo con OpenStreetMap. |
+| Mapas | `flutter_map ^8.4.0` + `latlong2 ^0.10.1` | Mapa interactivo con OpenStreetMap (sin API key). |
 | Geolocalización | `geolocator ^14.1.2` | Ubicación en primer plano, opcional. |
 | Iconografía | `cupertino_icons ^1.0.6` | Iconos complementarios. |
 | Lint | `flutter_lints ^3.0.0` | Reglas de análisis estático. |

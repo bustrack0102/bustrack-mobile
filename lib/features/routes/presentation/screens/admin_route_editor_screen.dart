@@ -276,6 +276,7 @@ class _AdminRouteEditorScreenState extends State<AdminRouteEditorScreen> {
       points: validPoints,
       color: AppColors.primary,
       strokeWidth: 4.0,
+      isApproximate: true,
     );
 
     return Scaffold(

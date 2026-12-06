@@ -12,8 +12,14 @@ import 'package:bustrack_mobile/features/routes/domain/repositories/route_reposi
 import 'package:bustrack_mobile/features/routes/presentation/screens/explore_routes_screen.dart';
 import 'package:bustrack_mobile/features/trip/presentation/screens/trip_in_progress_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+
+PolylineLayer<Object> _polylineLayer(WidgetTester tester) {
+  return tester.widget<PolylineLayer<Object>>(
+    find.byWidgetPredicate((widget) => widget is PolylineLayer<Object>),
+  );
+}
 
 class _EmptyRouteRepository implements RouteRepository {
   @override
@@ -123,7 +129,7 @@ class _FakeAzureRouteRepository extends AzureRouteRepository {
 }
 
 void main() {
-  group('Ruta personalizada GPS -> punto en Google Maps', () {
+  group('Ruta personalizada GPS -> punto en el mapa', () {
     test('CustomMapRoute.direct calcula distancia, tiempo y ruta de viaje', () {
       const origin = GeoPoint(19.4326, -99.1332);
       const dest = GeoPoint(19.4426, -99.1332);
@@ -164,19 +170,27 @@ void main() {
         expect(find.byKey(const ValueKey('custom-route-card')), findsOneWidget);
         expect(find.text('Ruta personalizada'), findsOneWidget);
 
-        final googleMap = tester.widget<GoogleMap>(find.byType(GoogleMap));
+        final polylineLayer = _polylineLayer(tester);
         expect(
-          googleMap.polylines
-              .any((p) => p.polylineId.value == 'custom-local-route'),
+          polylineLayer.polylines.any(
+            (polyline) => polyline.hitValue == 'custom-local-route',
+          ),
+          isTrue,
+        );
+
+        final markerLayer =
+            tester.widget<MarkerLayer>(find.byType(MarkerLayer));
+        expect(
+          markerLayer.markers.any(
+            (marker) => marker.key == const ValueKey('marker-user-location'),
+          ),
           isTrue,
         );
         expect(
-          googleMap.markers.any((m) => m.markerId.value == 'user-location'),
-          isTrue,
-        );
-        expect(
-          googleMap.markers
-              .any((m) => m.markerId.value == 'custom-map-destination'),
+          markerLayer.markers.any(
+            (marker) =>
+                marker.key == const ValueKey('marker-custom-map-destination'),
+          ),
           isTrue,
         );
 
@@ -243,19 +257,23 @@ void main() {
         expect(find.byKey(const ValueKey('custom-route-card')), findsOneWidget);
         expect(find.textContaining('R-42'), findsWidgets);
 
-        final googleMap = tester.widget<GoogleMap>(find.byType(GoogleMap));
+        final polylineLayer = _polylineLayer(tester);
         expect(
-          googleMap.polylines.any((p) => p.polylineId.value == 'ruta-match-1'),
+          polylineLayer.polylines.any(
+            (polyline) => polyline.hitValue == 'ruta-match-1',
+          ),
           isTrue,
         );
         expect(
-          googleMap.polylines
-              .any((p) => p.polylineId.value == 'custom-walk-origin'),
+          polylineLayer.polylines.any(
+            (polyline) => polyline.hitValue == 'custom-walk-origin',
+          ),
           isTrue,
         );
         expect(
-          googleMap.polylines
-              .any((p) => p.polylineId.value == 'custom-walk-destination'),
+          polylineLayer.polylines.any(
+            (polyline) => polyline.hitValue == 'custom-walk-destination',
+          ),
           isTrue,
         );
       },

@@ -200,7 +200,7 @@ Nunca intentes subir un AAB firmado con otra clave sin completar el reinicio en 
 ## 12. Compatibilidad con Google Play
 
 - `applicationId`: `com.bustrackapp` (estable, no cambiar).
-- `versionCode` y `versionName` provienen de `pubspec.yaml` (`version: 1.1.0+6`).
+- `versionCode` y `versionName` provienen de `pubspec.yaml` (`version: 1.1.4+11`).
   Incrementa `versionCode` en cada envío sin reiniciar la numeración.
 - `minSdk`/`targetSdk` provienen de los valores de Flutter. `targetSdk` debe cumplir el
   nivel de API mínimo vigente exigido por Google Play; verifícalo antes de cada publicación.
@@ -221,8 +221,16 @@ Nunca intentes subir un AAB firmado con otra clave sin completar el reinicio en 
   `ANDROID_KEY_PASSWORD`) o desde `android/key.properties` (no versionado).
 - Si se solicita una tarea `release` sin firma válida, Gradle aborta con un
   mensaje explícito antes de compilar.
-- En este entorno **no** hay keystore ni secretos, por lo que no se generó un
-  AAB release. No se inventaron credenciales.
+- **Firma local configurada:** se creó una Upload Key fuera del repositorio
+  (`D:\bustrack-keys\bustrack-upload.jks`, alias `bustrack`) y `android/key.properties`
+  (gitignored) apunta a ella. La contraseña **no** se documenta aquí.
+- **AAB release verificado localmente:** `flutter build appbundle --release` generó
+  `build/app/outputs/bundle/release/app-release.aab` (53.3 MB, versión `1.1.4+11`) y
+  `jarsigner -verify` terminó con código 0 (certificado `CN=XimenaGarcia, OU=BusTrack,
+  O=BusTrack, L=Tula, ST=Hidalgo, C=MX`).
+- **cmdline-tools instalado:** se añadió `cmdline-tools/latest` al Android SDK para que
+  Flutter pueda verificar el stripping de símbolos del AAB (`apkanalyzer`).
 - Build Debug verificado: `flutter build apk --debug` genera
   `build/app/outputs/flutter-apk/app-debug.apk`.
+- Pendiente para CI/Play: registrar los cuatro GitHub Secrets y respaldar la keystore.
 

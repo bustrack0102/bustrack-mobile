@@ -8,7 +8,10 @@
 flowchart TD
   A[Pantalla principal Map-First] --> B[Buscador colapsado / Detalle API]
   B --> C[Marcadores y Polilíneas]
-  C --> D["GoogleMap (AppMapView)"]
+  C --> D["FlutterMap (AppMapView)"]
+  D --> E[TileLayer OpenStreetMap]
+  D --> F[Marcadores / Polilíneas / Atribución]
+  G[OSRM opcional deshabilitado] -.-> C
 ```
 
 ## 2. Componentes

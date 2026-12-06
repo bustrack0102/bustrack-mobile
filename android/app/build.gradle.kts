@@ -16,17 +16,6 @@ if (keystorePropertiesFile.exists()) {
     FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
 }
 
-val localProperties = Properties()
-val localPropertiesFile = rootProject.file("local.properties")
-if (localPropertiesFile.exists()) {
-    FileInputStream(localPropertiesFile).use { localProperties.load(it) }
-}
-
-val googleMapsApiKey = System.getenv("GOOGLE_MAPS_API_KEY")
-    ?: keystoreProperties.getProperty("GOOGLE_MAPS_API_KEY")
-    ?: localProperties.getProperty("GOOGLE_MAPS_API_KEY")
-    ?: ""
-
 val releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
     ?: keystoreProperties.getProperty("storeFile")
 val releaseKeystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
@@ -73,7 +62,6 @@ android {
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = maxOf(flutter.minSdkVersion, 21)
         targetSdk = flutter.targetSdkVersion
-        manifestPlaceholders["googleMapsApiKey"] = googleMapsApiKey
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`

@@ -29,4 +29,18 @@ void main() {
       expect(MapConfig.defaultZoom, greaterThanOrEqualTo(MapConfig.minZoom));
     });
   });
+
+  group('MapConfig tiles configurables', () {
+    test('por defecto usa OpenStreetMap sin clave de API', () {
+      expect(MapConfig.tileUrlTemplate, contains('openstreetmap.org'));
+      expect(MapConfig.tileUrlTemplate, contains('{z}/{x}/{y}'));
+      expect(MapConfig.tileAttribution, contains('OpenStreetMap'));
+      expect(MapConfig.tileUserAgentPackageName, 'com.bustrackapp');
+    });
+
+    test('mantiene las constantes OSM como valores por defecto', () {
+      expect(MapConfig.osmTileUrlTemplate, MapConfig.tileUrlTemplate);
+      expect(MapConfig.osmAttribution, MapConfig.tileAttribution);
+    });
+  });
 }

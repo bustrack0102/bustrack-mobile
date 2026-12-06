@@ -1,14 +1,14 @@
 # 11-mapa-de-consulta — Mapa de consulta
 
-> Repositorio: BusTrack Mobile · Estado: En progreso (migración a Google Maps) · Fecha: 2026-12-04.
+> Repositorio: BusTrack Mobile · Estado: Implementado y validado (OpenStreetMap) · Fecha: 2026-12-05.
 
 ## 1. Objetivo
 
-Mostrar rutas, paradas y destinos registrados en un mapa de consulta basado en Google Maps (`google_maps_flutter`), priorizando el mapa a pantalla completa como vista principal al entrar a la app.
+Mostrar rutas, paradas y destinos registrados en un mapa de consulta basado en OpenStreetMap (`flutter_map`), sin claves de API, priorizando el mapa a pantalla completa como vista principal al entrar a la app.
 
 ## 2. Contexto
 
-Migrado de `flutter_map` (OpenStreetMap) a `google_maps_flutter` (Maps SDK for Android) con API Key inyectada por configuración local/entorno (`GOOGLE_MAPS_API_KEY` / `android/local.properties`), sin secretos en el repositorio. Mantiene mapa interactivo de solo consulta, marcadores de paradas, trazado de ruta, ubicación opcional del usuario en primer plano, buscador colapsable para priorizar el mapa y sin rastreo GPS continuo. Evidencia en `docs/map-integration.md`.
+Migrado de `google_maps_flutter` (Google Maps SDK) a `flutter_map` + `latlong2` (OpenStreetMap) con tiles públicos de OSM, User-Agent identificable y atribución visible. Elimina la dependencia de `GOOGLE_MAPS_API_KEY` y de secretos de mapas. Mantiene mapa interactivo de solo consulta, marcadores de paradas/destinos, trazado de ruta (sólido para geometría real y punteado para trazos aproximados), ubicación opcional del usuario en primer plano, buscador colapsable para priorizar el mapa y sin rastreo GPS continuo. Incluye OSRM opcional y deshabilitado por defecto para geometría vial, sin presentarla como trazo operativo del bus. Evidencia en `docs/map-integration.md`.
 
 ## 3. Alcance
 
@@ -44,10 +44,14 @@ Migrado de `flutter_map` (OpenStreetMap) a `google_maps_flutter` (Maps SDK for A
 
 ## 7. Criterios de aceptación
 
-- [ ] La tarea tiene criterios verificables y evidencia asociada.
-- [ ] No se declara implementado lo que no existe en código o pruebas.
-- [ ] Los contratos consumidos o expuestos quedan documentados.
-- [ ] `Memoria.md` refleja el estado resultante.
+- [x] El mapa renderiza con OpenStreetMap (`flutter_map`) sin claves de API.
+- [x] Marcadores y polilíneas se filtran por coordenadas válidas y se deduplican por `id`.
+- [x] Los trazos sin geometría vial real se muestran punteados (`isApproximate`).
+- [x] La vista inicial encuadra la cobertura CDMX–Hidalgo y el ajuste a ruta es por acción del usuario.
+- [x] No se declara implementado lo que no existe en código o pruebas.
+- [x] Los contratos consumidos o expuestos quedan documentados en `docs/map-integration.md`.
+- [x] `Memoria.md` refleja el estado resultante.
+- [x] `flutter analyze` sin incidencias y `flutter test` en verde; `flutter build apk --debug` correcto.
 
 ## 8. Dependencias
 

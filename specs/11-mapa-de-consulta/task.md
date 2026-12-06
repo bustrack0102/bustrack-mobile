@@ -1,6 +1,6 @@
 # Tareas — 11-mapa-de-consulta — Mapa de consulta
 
-> Spec: `spec.md` · Plan: `plan.md` · Estado: Parcial.
+> Spec: `spec.md` · Plan: `plan.md` · Estado: Implementado y validado.
 > Marcar solo con evidencia. No marcar por documentar.
 
 ## Dependencias
@@ -24,29 +24,31 @@
 
 ### [x] T02. Definir integración
 
-- Mapas (`google_maps_flutter`).
+- Mapas (`flutter_map` / OpenStreetMap, sin claves).
 - Marcadores, polilíneas, cámara y vista principal map-first.
+- OSRM opcional y deshabilitado por defecto.
 
-**Archivos:** `lib/core/map/**`, `lib/features/routes/presentation/screens/explore_routes_screen.dart`, `lib/features/routes/presentation/screens/route_detail_screen.dart`, `lib/features/trip/presentation/screens/trip_in_progress_screen.dart`, `lib/features/routes/presentation/screens/admin_route_editor_screen.dart`, `lib/features/demo/presentation/screens/{demo_shell_screen.dart,demo_map_screen.dart,demo_route_detail_screen.dart}`
+**Archivos:** `lib/core/map/**`, `lib/features/routes/presentation/screens/explore_routes_screen.dart`, `lib/features/routes/presentation/screens/route_detail_screen.dart`, `lib/features/trip/presentation/screens/trip_in_progress_screen.dart`, `lib/features/routes/presentation/screens/admin_route_editor_screen.dart`, `lib/features/demo/presentation/screens/{demo_shell_screen.dart,demo_map_screen.dart,demo_route_detail_screen.dart}`, `android/app/build.gradle.kts`, `android/app/src/main/AndroidManifest.xml`, `android/gradle.properties`
 
-**Evidencia:** Migración completa de `flutter_map` a `google_maps_flutter` (Maps SDK) con API Key inyectada por Gradle (`manifestPlaceholders`), buscador colapsable en pantalla principal y mapas en todas las vistas de consulta/viaje/edición/demo.
+**Evidencia:** Migración completa de `google_maps_flutter` a `flutter_map` + `latlong2` (OpenStreetMap) con User-Agent y atribución de OSM, sin `GOOGLE_MAPS_API_KEY`; eliminación de la meta-data y del `manifestPlaceholder` de Google; `AppRoutePolyline.isApproximate` para trazos no viales (punteados); `OsrmRouteService` opcional deshabilitado por defecto; buscador colapsable y mapas en todas las vistas de consulta/viaje/edición/demo.
 
 **Terminado cuando:** existe evidencia verificable en código, prueba o documento.
 
-### [-] T03. Definir pruebas
+### [x] T03. Definir pruebas
 
-- Marcadores.
-- Sin permiso.
+- Marcadores y polilíneas (filtrado/dedup).
+- OSRM deshabilitado/error/parseo.
+- Pantallas Explorar/Demo/editor y destino personalizado.
 
-**Archivos:** `test/core/map/map_utils_test.dart`, `test/features/routes/demo_route_repository_test.dart`
+**Archivos:** `test/core/map/flutter_map_integration_test.dart`, `test/core/map/custom_map_route_test.dart`, `test/explore_map_destination_test.dart`, `test/core/map/osrm_route_service_test.dart`, `test/core/map/map_config_test.dart`, `test/core/map/map_utils_test.dart`, `test/flutter_test_config.dart`, `test/helpers/fake_tile_provider.dart`
 
-**Evidencia:** pruebas de distancias, coordenadas válidas y geometría de rutas demo. Falta prueba de widget para marcadores y para el flujo sin permiso de ubicación.
+**Evidencia:** `flutter test` 406/406; `FakeTileProvider` inyectado globalmente en pruebas para evitar red; `flutter analyze` sin incidencias y `flutter build apk --debug` correcto.
 
 **Terminado cuando:** existe evidencia verificable en código, prueba o documento.
 
 ## Cierre
 
-- [ ] Todas las tareas con evidencia.
+- [x] Todas las tareas con evidencia.
 - [x] `Memoria.md` actualizado.
-- [x] Pruebas y gates ejecutados (`flutter analyze` y `flutter test`: 26 pruebas).
+- [x] Gates ejecutados (`flutter analyze` 0 incidencias, `flutter test` 406/406, `flutter build apk --debug` correcto).
 - [x] Sin afirmaciones de implementación no verificadas.

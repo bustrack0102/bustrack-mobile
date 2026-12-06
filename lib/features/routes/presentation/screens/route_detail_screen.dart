@@ -492,6 +492,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                             id: route.id,
                             points: route.polylinePoints,
                             color: AppColors.primary,
+                            isApproximate: !route.hasRegisteredGeometry,
                           ),
                         ],
                         onMapReady: _fitRoute,

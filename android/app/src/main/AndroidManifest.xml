@@ -41,10 +41,8 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
-        <!-- Google Maps API Key inyectada por Gradle desde GOOGLE_MAPS_API_KEY o local.properties -->
-        <meta-data
-            android:name="com.google.android.geo.API_KEY"
-            android:value="${googleMapsApiKey}" />
+        <!-- Los tiles de OpenStreetMap se descargan por HTTPS usando el permiso
+             INTERNET. No se requiere ninguna clave de API de mapas. -->
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

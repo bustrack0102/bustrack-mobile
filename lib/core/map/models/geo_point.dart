@@ -1,4 +1,4 @@
-import 'package:google_maps_flutter/google_maps_flutter.dart' as gmaps;
+import 'package:latlong2/latlong.dart' as latlng;
 
 /// Coordenada geográfica independiente del proveedor de mapas.
 class GeoPoint {
@@ -21,9 +21,9 @@ class GeoPoint {
   /// algunos documentos usan cuando no tienen coordenadas registradas.
   bool get isUsable => isValid && (latitude != 0 || longitude != 0);
 
-  gmaps.LatLng toLatLng() => gmaps.LatLng(latitude, longitude);
+  latlng.LatLng toLatLng() => latlng.LatLng(latitude, longitude);
 
-  factory GeoPoint.fromLatLng(gmaps.LatLng value) =>
+  factory GeoPoint.fromLatLng(latlng.LatLng value) =>
       GeoPoint(value.latitude, value.longitude);
 
   @override

@@ -1,69 +1,85 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:flutter_map/flutter_map.dart';
 
 import 'map_config.dart';
 import 'models/geo_point.dart';
 
-/// Administra la cámara, el zoom y los desplazamientos de Google Maps.
+/// Administra la cámara, el zoom y los desplazamientos de [FlutterMap].
+///
+/// La API pública se mantiene estable respecto a la implementación anterior
+/// basada en Google Maps para no alterar las pantallas consumidoras.
 class MapControllerService {
-  GoogleMapController? _controller;
+  MapControllerService({MapController? controller})
+      : _controller = controller ?? MapController();
+
+  final MapController _controller;
 
   bool _isReady = false;
   GeoPoint _currentCenter = MapConfig.defaultCenter;
   double _currentZoom = MapConfig.defaultZoom;
   List<GeoPoint>? _pendingFitPoints;
   EdgeInsets _pendingPadding = const EdgeInsets.all(48);
+  _PendingMove? _pendingMove;
 
   bool get isReady => _isReady;
 
-  GoogleMapController? get controller => _controller;
+  /// Controlador que [AppMapView] pasa a [FlutterMap].
+  MapController get controller => _controller;
 
   GeoPoint get currentCenter => _currentCenter;
 
   double get currentZoom => _currentZoom;
 
-  void attach(GoogleMapController controller) {
-    _controller = controller;
+  /// Marca el mapa como listo y aplica movimientos pendientes.
+  ///
+  /// Se invoca desde `MapOptions.onMapReady`, cuando el controlador ya tiene
+  /// cámara y tamaño de viewport asignados.
+  void markReady() {
     _isReady = true;
 
-    final pending = _pendingFitPoints;
-    if (pending != null && pending.isNotEmpty) {
-      _pendingFitPoints = null;
-      unawaited(fitPoints(pending, padding: _pendingPadding));
+    final pendingFit = _pendingFitPoints;
+    _pendingFitPoints = null;
+    if (pendingFit != null && pendingFit.isNotEmpty) {
+      unawaited(fitPoints(pendingFit, padding: _pendingPadding));
+    }
+
+    final pendingMove = _pendingMove;
+    _pendingMove = null;
+    if (pendingMove != null) {
+      unawaited(moveTo(pendingMove.point, zoom: pendingMove.zoom));
     }
   }
 
-  void markReady() {
-    _isReady = true;
-  }
-
-  void updateCameraPosition(CameraPosition position) {
+  /// Refleja el estado de la cámara tras cada movimiento del usuario.
+  void updateCameraPosition(MapCamera camera) {
     _currentCenter = GeoPoint(
-      position.target.latitude,
-      position.target.longitude,
+      camera.center.latitude,
+      camera.center.longitude,
     );
-    _currentZoom = position.zoom;
+    _currentZoom = camera.zoom;
   }
 
   Future<void> moveTo(GeoPoint point, {double? zoom}) async {
     if (!point.isValid) return;
+
     _currentCenter = point;
     if (zoom != null) {
       _currentZoom = zoom.clamp(MapConfig.minZoom, MapConfig.maxZoom);
     }
 
-    final controller = _controller;
-    if (!_isReady || controller == null) return;
+    if (!_isReady) {
+      _pendingMove = _PendingMove(point, _currentZoom);
+      _pendingFitPoints = null;
+      return;
+    }
 
     try {
-      await controller.animateCamera(
-        CameraUpdate.newLatLngZoom(point.toLatLng(), _currentZoom),
-      );
+      _controller.move(point.toLatLng(), _currentZoom);
     } catch (_) {
-      // El controlador puede haberse liberado durante una transición de pantalla.
+      // El controlador puede no tener viewport todavía.
+      _pendingMove = _PendingMove(point, _currentZoom);
     }
   }
 
@@ -75,8 +91,7 @@ class MapControllerService {
     final validPoints = points.where((point) => point.isUsable).toList();
     if (validPoints.isEmpty) return;
 
-    final controller = _controller;
-    if (!_isReady || controller == null) {
+    if (!_isReady) {
       _pendingFitPoints = validPoints;
       _pendingPadding = padding;
       return;
@@ -84,61 +99,54 @@ class MapControllerService {
 
     try {
       if (validPoints.length == 1) {
-        await controller.animateCamera(
-          CameraUpdate.newLatLngZoom(validPoints.first.toLatLng(), 15.0),
-        );
+        _currentCenter = validPoints.first;
+        _currentZoom = MapConfig.singlePointZoom;
+        _controller.move(validPoints.first.toLatLng(), _currentZoom);
         return;
       }
 
-      var minLat = validPoints.first.latitude;
-      var maxLat = validPoints.first.latitude;
-      var minLng = validPoints.first.longitude;
-      var maxLng = validPoints.first.longitude;
+      final latLngs = validPoints.map((point) => point.toLatLng()).toList();
+      final bounds = LatLngBounds.fromPoints(latLngs);
 
-      for (final point in validPoints.skip(1)) {
-        minLat = math.min(minLat, point.latitude);
-        maxLat = math.max(maxLat, point.latitude);
-        minLng = math.min(minLng, point.longitude);
-        maxLng = math.max(maxLng, point.longitude);
-      }
-
-      if ((maxLat - minLat).abs() < 1e-6 && (maxLng - minLng).abs() < 1e-6) {
-        await controller.animateCamera(
-          CameraUpdate.newLatLngZoom(validPoints.first.toLatLng(), 15.0),
-        );
+      final isDegenerate = latLngs.every((latLng) => latLng == latLngs.first);
+      if (isDegenerate) {
+        _currentCenter = validPoints.first;
+        _currentZoom = MapConfig.singlePointZoom;
+        _controller.move(validPoints.first.toLatLng(), _currentZoom);
         return;
       }
 
-      final bounds = LatLngBounds(
-        southwest: LatLng(minLat, minLng),
-        northeast: LatLng(maxLat, maxLng),
-      );
-      final minAxisPadding =
-          math.min(padding.horizontal, padding.vertical) / 2.0;
-      final boundsPadding = minAxisPadding.clamp(32.0, 96.0);
-
-      await controller.animateCamera(
-        CameraUpdate.newLatLngBounds(bounds, boundsPadding),
+      _controller.fitCamera(
+        CameraFit.bounds(
+          bounds: bounds,
+          padding: padding,
+          maxZoom: MapConfig.fitMaxZoom,
+        ),
       );
     } catch (_) {
-      // Ignora errores transitorios cuando el viewport aún no tiene tamaño final.
+      // Reintenta cuando la cámara esté disponible.
+      _pendingFitPoints = validPoints;
+      _pendingPadding = padding;
     }
   }
 
-  Future<void> zoomIn() async {
-    final controller = _controller;
-    if (!_isReady || controller == null) return;
-    try {
-      await controller.animateCamera(CameraUpdate.zoomIn());
-    } catch (_) {}
-  }
+  Future<void> zoomIn() async => _changeZoom(1);
 
-  Future<void> zoomOut() async {
-    final controller = _controller;
-    if (!_isReady || controller == null) return;
+  Future<void> zoomOut() async => _changeZoom(-1);
+
+  void _changeZoom(double delta) {
+    final target =
+        (_currentZoom + delta).clamp(MapConfig.minZoom, MapConfig.maxZoom);
+    _currentZoom = target;
+
+    if (!_isReady) return;
+
     try {
-      await controller.animateCamera(CameraUpdate.zoomOut());
-    } catch (_) {}
+      final camera = _controller.camera;
+      _controller.move(camera.center, target);
+    } catch (_) {
+      // Sin viewport disponible todavía.
+    }
   }
 
   /// Alias de conveniencia para ajustar la vista a una lista de puntos.
@@ -147,9 +155,16 @@ class MapControllerService {
   }
 
   void dispose() {
-    _controller?.dispose();
-    _controller = null;
+    _controller.dispose();
     _isReady = false;
     _pendingFitPoints = null;
+    _pendingMove = null;
   }
+}
+
+class _PendingMove {
+  const _PendingMove(this.point, this.zoom);
+
+  final GeoPoint point;
+  final double zoom;
 }

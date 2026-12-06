@@ -14,12 +14,14 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_buttons.dart';
 import '../../../../core/widgets/app_dialogs.dart';
 import '../../../../core/widgets/demo_data_badge.dart';
+import '../../../feedback/presentation/screens/rate_contribute_screen.dart';
 import '../../../history/domain/journey_history_service.dart';
 import '../../../history/domain/models/journey_record.dart';
+import '../../../notifications/data/local_trip_notification_service.dart';
 import '../../../routes/domain/models/route_stop.dart';
 import '../../../routes/domain/models/transport_route.dart';
 import '../../../sensors/presentation/widgets/sensor_status_card.dart';
-import '../../domain/stop_proximity_service.dart';
+import '../../domain/trip_navigation.dart';
 
 /// Pantalla 8 – Viaje en curso.
 ///
@@ -43,19 +45,26 @@ class TripInProgressScreen extends StatefulWidget {
 
 class _TripInProgressScreenState extends State<TripInProgressScreen> {
   final MapControllerService _mapController = MapControllerService();
+  final LocalTripNotificationService _notifications =
+      LocalTripNotificationService();
 
   late final JourneyHistoryService _historyService;
   late final LocationService _locationService;
+  late final TripNavigationService _navigation;
   late JourneyRecord _journey;
 
   GeoPoint? _userLocation;
+  double? _accuracyMeters;
   String? _locationMessage;
   bool _isRequestingLocation = false;
-  late int _currentStopIndex;
-  final StopProximityService _proximityService = StopProximityService();
-  Timer? _proximityTimer;
+  bool _trackingConsentGiven = false;
+  bool _offRouteNotified = false;
+  Timer? _trackingTimer;
+  TripNavigationUpdate? _navigationUpdate;
 
   List<RouteStop> get _stops => widget.route.orderedStops;
+
+  int get _currentStopIndex => _navigationUpdate?.currentStopIndex ?? 0;
 
   @override
   void initState() {
@@ -63,7 +72,10 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
     _historyService = widget.historyService ?? JourneyHistoryService.instance;
     _locationService =
         widget.locationService ?? const GeolocatorLocationService();
-    _currentStopIndex = _stops.length > 1 ? 1 : 0;
+    _navigation = TripNavigationService(
+      stops: _stops,
+      routePoints: widget.route.polylinePoints,
+    );
     _journey = _historyService.startJourney(
       routeId: widget.route.id,
       routeCode: widget.route.code,
@@ -76,39 +88,48 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
 
   @override
   void dispose() {
-    _proximityTimer?.cancel();
+    _trackingTimer?.cancel();
     _mapController.dispose();
     super.dispose();
   }
 
   RouteStop? get _nextStop {
     if (_stops.isEmpty) return null;
-    return _stops[_currentStopIndex.clamp(0, _stops.length - 1)];
+    if (_navigationUpdate?.hasArrived ?? false) return null;
+    final candidate = _navigation.nextStop ?? _navigation.currentStop;
+    return candidate ?? _stops[_currentStopIndex.clamp(0, _stops.length - 1)];
   }
 
   List<AppMapMarker> _buildMarkers() {
     final markers = <AppMapMarker>[];
+    final update = _navigationUpdate;
+
     for (var index = 0; index < _stops.length; index++) {
       final stop = _stops[index];
       if (!stop.hasValidCoordinates) continue;
 
-      final AppMapMarkerKind kind;
-      if (index < _currentStopIndex) {
-        kind = AppMapMarkerKind.stopPrevious;
-      } else if (index == _currentStopIndex) {
-        kind = AppMapMarkerKind.stopCurrent;
-      } else if (index == _currentStopIndex + 1) {
-        kind = AppMapMarkerKind.stopNext;
-      } else {
-        kind = AppMapMarkerKind.stop;
-      }
+      final state = update?.stops[index].state ??
+          (index < _currentStopIndex
+              ? StopNavigationState.completed
+              : index == _currentStopIndex
+                  ? StopNavigationState.next
+                  : StopNavigationState.pending);
+
+      final AppMapMarkerKind kind = switch (state) {
+        StopNavigationState.completed => AppMapMarkerKind.stopPrevious,
+        StopNavigationState.atStop => AppMapMarkerKind.stopCurrent,
+        StopNavigationState.approaching ||
+        StopNavigationState.next =>
+          AppMapMarkerKind.stopNext,
+        StopNavigationState.pending => AppMapMarkerKind.stop,
+      };
 
       markers.add(
         AppMapMarker(
           id: stop.id,
           point: stop.location,
           label: stop.name,
-          subtitle: 'Parada ${stop.order}',
+          subtitle: 'Parada ${stop.order} · ${state.label}',
           kind: kind,
         ),
       );
@@ -173,7 +194,59 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
     });
   }
 
-  Future<void> _requestLocation() async {
+  /// Solicita consentimiento explícito antes de activar el seguimiento GPS.
+  Future<bool> _ensureTrackingConsent() async {
+    if (_trackingConsentGiven) return true;
+
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: const Text('Activar seguimiento GPS'),
+          content: const Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'El seguimiento usa la ubicación de tu teléfono solo mientras '
+                'esta pantalla está abierta.',
+                style: AppTypography.bodySmall,
+              ),
+              SizedBox(height: 10),
+              Text(
+                '• Calcula tu avance y las paradas próximas.\n'
+                '• Muestra notificaciones locales en el dispositivo.\n'
+                '• No envía tu ubicación a la API ni a la base de datos.\n'
+                '• Puedes detenerlo con "Finalizar viaje".',
+                style: AppTypography.bodySmall,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Permitir'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (accepted == true) _trackingConsentGiven = true;
+    return accepted == true;
+  }
+
+  Future<void> _requestLocation({bool startTracking = true}) async {
+    final consented = await _ensureTrackingConsent();
+    if (!consented || !mounted) return;
+
     setState(() {
       _isRequestingLocation = true;
       _locationMessage = null;
@@ -182,73 +255,108 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
     final result = await _locationService.requestCurrentPosition();
     if (!mounted) return;
 
-    setState(() {
-      _isRequestingLocation = false;
-      if (result.isGranted) {
-        _userLocation = result.position;
-        _locationMessage = null;
-      } else {
-        _locationMessage = result.message;
-      }
-    });
+    setState(() => _isRequestingLocation = false);
 
-    if (result.isGranted) {
-      _fitRoute();
-      _startProximityTracking();
+    if (result.isGranted && result.position != null) {
+      _applyLocation(result.position!, result.accuracyMeters);
+      if (startTracking) _startTracking();
+    } else {
+      setState(() => _locationMessage = result.message);
     }
   }
 
-  /// Inicia la vigilancia de proximidad basada en la ubicación del teléfono.
-  ///
-  /// Se consulta cada 30 s solo mientras esta pantalla está visible. No hay
-  /// ubicación en segundo plano ni se asume GPS de la unidad de transporte.
-  void _startProximityTracking() {
-    _proximityTimer?.cancel();
-    _evaluateProximity();
-    _proximityTimer = Timer.periodic(const Duration(seconds: 30), (_) async {
-      if (!mounted) return;
-      final result = await _locationService.requestCurrentPosition();
-      if (!mounted || !result.isGranted) return;
-      setState(() => _userLocation = result.position);
-      _evaluateProximity();
+  void _applyLocation(GeoPoint position, double? accuracyMeters) {
+    final update = _navigation.update(
+      location: position,
+      accuracyMeters: accuracyMeters,
+    );
+    setState(() {
+      _userLocation = position;
+      _accuracyMeters = accuracyMeters;
+      _locationMessage = null;
+      _navigationUpdate = update;
     });
+    _publishAnnouncements(update);
+    if (update.hasArrived) {
+      _trackingTimer?.cancel();
+      _trackingTimer = null;
+    }
   }
 
-  void _evaluateProximity() {
-    final location = _userLocation;
-    if (location == null) return;
+  void _publishAnnouncements(TripNavigationUpdate update) {
+    for (final announcement in update.announcements) {
+      if (!_notifications.publish(announcement)) continue;
+      _showLocalNotification(announcement);
+    }
 
-    final currentOrder = _nextStop?.order ?? 0;
-    final upcoming = _stops
-        .where((stop) => stop.order >= currentOrder)
-        .toList(growable: false);
-    final alert = _proximityService.evaluate(location, upcoming);
-    if (alert == null || !mounted) return;
+    if (update.isOffRoute && !_offRouteNotified) {
+      _offRouteNotified = true;
+      _showLocalNotification(
+        const TripAnnouncement(
+          key: 'offroute',
+          message: 'Te alejaste del trazado de la ruta. Puedes volver a él o '
+              'continuar; la ruta no cambia automáticamente.',
+          kind: TripAnnouncementKind.approaching,
+        ),
+      );
+    } else if (!update.isOffRoute) {
+      _offRouteNotified = false;
+    }
+  }
 
-    final scheduled =
-        alert.stop.id == _nextStop?.id ? widget.route.nextArrivalMinutes : null;
-    final scheduledLabel = scheduled == null
-        ? ''
-        : ' Autobús programado en ~$scheduled min (no es tiempo real).';
+  void _showLocalNotification(TripAnnouncement announcement) {
+    if (!mounted) return;
+    final isDestination = announcement.kind == TripAnnouncementKind.destination;
+    final isOffRoute = announcement.key == 'offroute';
+    final color = isDestination
+        ? AppColors.success
+        : isOffRoute
+            ? AppColors.warning
+            : AppColors.primary;
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 6),
+        duration: const Duration(seconds: 5),
+        backgroundColor: color,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
         content: Text(
-          'Estás a ${alert.distanceLabel} de ${alert.stop.name} '
-          '(≈${alert.walkingMinutes} min caminando).$scheduledLabel',
+          announcement.message,
+          style: AppTypography.bodyMedium.copyWith(
+            color: AppColors.surfaceWhite,
+          ),
         ),
       ),
     );
   }
 
+  /// Inicia la vigilancia de proximidad basada en la ubicación del teléfono.
+  ///
+  /// Se consulta cada 15 s solo mientras esta pantalla está visible. No hay
+  /// ubicación en segundo plano ni se asume GPS de la unidad de transporte.
+  void _startTracking() {
+    _trackingTimer?.cancel();
+    _trackingTimer = Timer.periodic(const Duration(seconds: 15), (_) async {
+      if (!mounted) return;
+      final result = await _locationService.requestCurrentPosition();
+      if (!mounted || !result.isGranted || result.position == null) return;
+      _applyLocation(result.position!, result.accuracyMeters);
+      if (_navigation.hasArrived) {
+        _trackingTimer?.cancel();
+        _trackingTimer = null;
+      }
+    });
+  }
+
   Future<void> _finishTrip() async {
     final confirmed = await AppDialogs.showConfirmation(
       context: context,
-      title: 'Finalizar recorrido',
+      title: 'Finalizar viaje',
       message:
-          '¿Deseas finalizar este recorrido? Se guardará en el historial local '
+          '¿Deseas finalizar este viaje? Se detendrá el seguimiento GPS, se '
+          'cancelarán las notificaciones y se guardará en el historial local '
           'de esta sesión.',
       confirmLabel: 'Finalizar',
       cancelLabel: 'Continuar',
@@ -258,8 +366,21 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
     if (confirmed != true || !mounted) return;
 
     _historyService.completeJourney(_journey.id);
-    _proximityTimer?.cancel();
-    _proximityTimer = null;
+    _trackingTimer?.cancel();
+    _trackingTimer = null;
+    _notifications.reset();
+    _navigation.reset();
+    setState(() {
+      _navigationUpdate = null;
+      _offRouteNotified = false;
+      _locationMessage = null;
+      _userLocation = null;
+      _accuracyMeters = null;
+    });
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
+    final canRate = widget.route.requiresRating && !widget.route.isDemo;
+    var openedRating = false;
 
     await showDialog<void>(
       context: context,
@@ -269,7 +390,7 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
-          title: const Text('Recorrido finalizado'),
+          title: const Text('Viaje finalizado'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -288,13 +409,36 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
               ),
               const SizedBox(height: 12),
               const Text(
-                'El recorrido se guardó en el historial local de esta sesión. '
-                'La sincronización con la API central está pendiente.',
+                'El seguimiento GPS se detuvo y las notificaciones locales se '
+                'cancelaron. El viaje se guardó en el historial local de esta '
+                'sesión.',
                 style: AppTypography.bodySmall,
               ),
+              if (!canRate) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'Esta ruta de demostración estática no admite calificación.',
+                  style: AppTypography.bodySmall,
+                ),
+              ],
             ],
           ),
           actions: [
+            if (canRate)
+              TextButton(
+                onPressed: () {
+                  openedRating = true;
+                  Navigator.of(dialogContext).pop();
+                  Navigator.of(context).pushReplacement(
+                    MaterialPageRoute<void>(
+                      builder: (_) => RateContributeScreen(
+                        route: widget.route,
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Calificar ruta'),
+              ),
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
               child: const Text('Entendido'),
@@ -304,22 +448,31 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
       },
     );
 
-    if (!mounted) return;
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    if (!mounted || openedRating) return;
+    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final nextStop = _nextStop;
+    final update = _navigationUpdate;
+    final arrived = update?.hasArrived ?? false;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Viaje en curso'),
         actions: [
           if (widget.route.isDemo)
-            const Padding(
-              padding: EdgeInsets.only(right: 12),
-              child: Center(child: DemoDataBadge()),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Center(
+                child: DemoDataBadge(
+                  label: widget.route.isStaticDemo
+                      ? 'DEMO ESTÁTICA'
+                      : 'DATOS DEMO',
+                  tooltip: widget.route.sourceLabel,
+                ),
+              ),
             ),
         ],
       ),
@@ -354,9 +507,9 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
             ),
           ),
           DraggableScrollableSheet(
-            initialChildSize: 0.46,
+            initialChildSize: 0.48,
             minChildSize: 0.2,
-            maxChildSize: 0.85,
+            maxChildSize: 0.88,
             builder: (context, scrollController) {
               return Container(
                 decoration: const BoxDecoration(
@@ -394,9 +547,11 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            nextStop == null
-                                ? 'Sin paradas registradas'
-                                : 'Siguiente: ${nextStop.name}',
+                            arrived
+                                ? 'Destino alcanzado'
+                                : nextStop == null
+                                    ? 'Sin paradas registradas'
+                                    : 'Siguiente: ${nextStop.name}',
                             style: AppTypography.titleMedium,
                           ),
                         ),
@@ -425,39 +580,94 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
                       '${widget.route.code} · ${widget.route.name}',
                       style: AppTypography.bodySmall,
                     ),
+                    if (widget.route.isStaticDemo) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        '${widget.route.sourceLabel}. El trazado une las '
+                        'paradas en línea recta y no es una geometría '
+                        'peatonal verificada.',
+                        style: AppTypography.bodySmall.copyWith(fontSize: 10),
+                      ),
+                    ],
                     const SizedBox(height: 14),
                     _TripInfoTile(
                       icon: Icons.my_location_rounded,
                       title: 'Ubicación del usuario',
                       detail: _locationMessage ??
                           (_userLocation == null
-                              ? 'No activada. La ruta puede consultarse sin ubicación.'
-                              : 'Ubicación activa solo en este viaje.'),
+                              ? 'Seguimiento no activado. La ruta puede '
+                                  'consultarse sin ubicación.'
+                              : _accuracyMeters == null
+                                  ? 'Seguimiento activo solo en este viaje.'
+                                  : 'Seguimiento activo solo en este viaje '
+                                      '(precisión ±'
+                                      '${_accuracyMeters!.round()} m).'),
                       action: _userLocation == null
                           ? TextButton(
                               onPressed: _isRequestingLocation
                                   ? null
-                                  : _requestLocation,
+                                  : () => _requestLocation(),
                               child: Text(
                                 _isRequestingLocation
                                     ? 'Solicitando…'
                                     : 'Activar',
                               ),
                             )
-                          : null,
+                          : TextButton(
+                              onPressed: _isRequestingLocation
+                                  ? null
+                                  : () => _requestLocation(
+                                        startTracking: false,
+                                      ),
+                              child: Text(
+                                _isRequestingLocation
+                                    ? 'Actualizando…'
+                                    : 'Actualizar',
+                              ),
+                            ),
                     ),
-                    const SizedBox(height: 10),
-                    _TripInfoTile(
-                      icon: Icons.straighten_rounded,
-                      title: 'Distancia a la siguiente parada',
-                      detail: _distanceLabel(nextStop),
-                    ),
+                    if (update != null) ...[
+                      const SizedBox(height: 10),
+                      _TripInfoTile(
+                        icon: Icons.route_rounded,
+                        title: 'Progreso del viaje',
+                        detail: '${(update.progress * 100).round()}% del '
+                            'trazado · '
+                            '${MapUtils.formatDistance(update.remainingMeters / 1000)} '
+                            'restantes.',
+                      ),
+                      const SizedBox(height: 10),
+                      _TripInfoTile(
+                        icon: Icons.straighten_rounded,
+                        title: 'Distancia a la siguiente parada',
+                        detail: _distanceLabel(nextStop),
+                      ),
+                      const SizedBox(height: 10),
+                      _TripInfoTile(
+                        icon: update.isOffRoute
+                            ? Icons.warning_amber_rounded
+                            : Icons.check_circle_outline_rounded,
+                        title: 'Estado del recorrido',
+                        detail: update.isOffRoute
+                            ? 'Desvío detectado respecto al trazado. La ruta '
+                                'no se modifica automáticamente.'
+                            : 'Sigues sobre el trazado registrado.',
+                      ),
+                    ] else ...[
+                      const SizedBox(height: 10),
+                      _TripInfoTile(
+                        icon: Icons.straighten_rounded,
+                        title: 'Distancia a la siguiente parada',
+                        detail: _distanceLabel(nextStop),
+                      ),
+                    ],
                     const SizedBox(height: 10),
                     _TripInfoTile(
                       icon: Icons.schedule_rounded,
                       title: 'Tiempo estimado de llegada',
                       detail: widget.route.nextArrivalMinutes == null
-                          ? 'No disponible: no hay datos en tiempo real de la unidad.'
+                          ? 'No disponible: no hay datos en tiempo real de la '
+                              'unidad.'
                           : 'Llegada programada aproximada: '
                               '${widget.route.nextArrivalMinutes} min.',
                     ),
@@ -486,7 +696,7 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
                     ),
                     const SizedBox(height: 16),
                     const Text(
-                      'Próximas paradas',
+                      'Estado de las paradas',
                       style: AppTypography.titleMedium,
                     ),
                     const SizedBox(height: 8),
@@ -496,17 +706,18 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
                         style: AppTypography.bodySmall,
                       )
                     else
-                      for (var index = _currentStopIndex;
-                          index < _stops.length;
-                          index++)
+                      for (var index = 0; index < _stops.length; index++)
                         _UpcomingStopTile(
                           stop: _stops[index],
-                          isCurrent: index == _currentStopIndex,
-                          isNext: index == _currentStopIndex + 1,
+                          state: update?.stops[index].state ??
+                              (index == 0
+                                  ? StopNavigationState.next
+                                  : StopNavigationState.pending),
+                          distanceMeters: update?.stops[index].distanceMeters,
                         ),
                     const SizedBox(height: 18),
                     AppPrimaryButton(
-                      text: 'Finalizar recorrido',
+                      text: 'Finalizar viaje',
                       icon: Icons.stop_circle_outlined,
                       onPressed: _finishTrip,
                     ),
@@ -523,6 +734,11 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
   String _distanceLabel(RouteStop? nextStop) {
     if (_userLocation == null) {
       return 'Activa tu ubicación para calcular la distancia en línea recta.';
+    }
+    final navigationDistance = _navigationUpdate?.nextStopDistanceMeters;
+    if (navigationDistance != null) {
+      return '${MapUtils.formatDistance(navigationDistance / 1000)} '
+          'hasta la siguiente parada (estimación por GPS).';
     }
     if (nextStop == null || !nextStop.hasValidCoordinates) {
       return 'No hay coordenadas de la siguiente parada.';
@@ -621,27 +837,28 @@ class _SummaryChip extends StatelessWidget {
 
 class _UpcomingStopTile extends StatelessWidget {
   final RouteStop stop;
-  final bool isCurrent;
-  final bool isNext;
+  final StopNavigationState state;
+  final double? distanceMeters;
 
   const _UpcomingStopTile({
     required this.stop,
-    required this.isCurrent,
-    required this.isNext,
+    required this.state,
+    this.distanceMeters,
   });
 
   @override
   Widget build(BuildContext context) {
-    final color = isCurrent
-        ? AppColors.primary
-        : isNext
-            ? AppColors.warning
-            : AppColors.secondary;
-    final label = isCurrent
-        ? 'Siguiente parada'
-        : isNext
-            ? 'Después'
-            : 'Más adelante';
+    final color = switch (state) {
+      StopNavigationState.completed => AppColors.secondary,
+      StopNavigationState.atStop => AppColors.primary,
+      StopNavigationState.approaching => AppColors.warning,
+      StopNavigationState.next => AppColors.warning,
+      StopNavigationState.pending => AppColors.neutralDark,
+    };
+    final isCurrent = state == StopNavigationState.atStop;
+    final distanceLabel = distanceMeters == null
+        ? null
+        : MapUtils.formatDistance(distanceMeters! / 1000);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
@@ -655,7 +872,13 @@ class _UpcomingStopTile extends StatelessWidget {
               shape: BoxShape.circle,
               border: Border.all(color: color.withValues(alpha: 0.4)),
             ),
-            child: Icon(Icons.place_rounded, size: 14, color: color),
+            child: Icon(
+              state == StopNavigationState.completed
+                  ? Icons.check_rounded
+                  : Icons.place_rounded,
+              size: 14,
+              color: color,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -670,7 +893,9 @@ class _UpcomingStopTile extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  label,
+                  distanceLabel == null
+                      ? state.label
+                      : '${state.label} · $distanceLabel',
                   style: AppTypography.bodySmall.copyWith(fontSize: 10),
                 ),
               ],

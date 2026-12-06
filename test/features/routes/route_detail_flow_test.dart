@@ -180,9 +180,9 @@ void main() {
     expect(find.textContaining('Parada Centro'), findsWidgets);
 
     // Finalizar: desplazar hasta el botón del viaje y confirmar.
-    await tester.ensureVisible(find.text('Finalizar recorrido'));
+    await tester.scrollUntilVisible(find.text('Finalizar viaje'), 300);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Finalizar recorrido'));
+    await tester.tap(find.text('Finalizar viaje'));
     await tester.pumpAndSettle();
 
     // El primer toque abre la confirmación; el segundo confirma.
@@ -190,7 +190,7 @@ void main() {
     await tester.tap(find.text('Finalizar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Recorrido finalizado'), findsOneWidget);
+    expect(find.text('Viaje finalizado'), findsOneWidget);
     await tester.tap(find.text('Entendido'));
     await tester.pumpAndSettle();
 

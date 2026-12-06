@@ -17,18 +17,28 @@ class UserLocationResult {
   final GeoPoint? position;
   final String message;
 
+  /// Precisión horizontal reportada por el GPS en metros (si el sistema la
+  /// expone). Se usa para no identificar paradas con lecturas imprecisas.
+  final double? accuracyMeters;
+
   const UserLocationResult({
     required this.status,
     required this.message,
     this.position,
+    this.accuracyMeters,
   });
 
   bool get isGranted =>
       status == LocationAccessStatus.granted && position != null;
 
-  factory UserLocationResult.granted(GeoPoint position) => UserLocationResult(
+  factory UserLocationResult.granted(
+    GeoPoint position, {
+    double? accuracyMeters,
+  }) =>
+      UserLocationResult(
         status: LocationAccessStatus.granted,
         position: position,
+        accuracyMeters: accuracyMeters,
         message: 'Ubicación autorizada.',
       );
 
@@ -100,6 +110,7 @@ class GeolocatorLocationService implements LocationService {
 
       return UserLocationResult.granted(
         GeoPoint(position.latitude, position.longitude),
+        accuracyMeters: position.accuracy.isFinite ? position.accuracy : null,
       );
     } catch (_) {
       return UserLocationResult.error();

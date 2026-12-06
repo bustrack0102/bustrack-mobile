@@ -10,6 +10,10 @@ class RouteStop {
   final String? reference;
   final String? address;
 
+  /// Radio de detección de proximidad en metros. Configurable por parada y
+  /// ajustable por la sesión de navegación según la precisión del GPS.
+  final double proximityRadiusMeters;
+
   const RouteStop({
     required this.id,
     required this.name,
@@ -18,6 +22,7 @@ class RouteStop {
     this.isAccessible = false,
     this.reference,
     this.address,
+    this.proximityRadiusMeters = 35,
   });
 
   bool get hasValidCoordinates => location.isUsable;
@@ -36,6 +41,7 @@ class RouteStop {
     String? address,
     double? latitude,
     double? longitude,
+    double? proximityRadiusMeters,
   }) {
     GeoPoint resolvedLocation = location ?? this.location;
     if (latitude != null || longitude != null) {
@@ -52,6 +58,8 @@ class RouteStop {
       isAccessible: isAccessible ?? this.isAccessible,
       reference: reference ?? this.reference,
       address: address ?? this.address,
+      proximityRadiusMeters:
+          proximityRadiusMeters ?? this.proximityRadiusMeters,
     );
   }
 }

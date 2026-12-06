@@ -19,7 +19,10 @@ import '../../../trip/presentation/screens/trip_in_progress_screen.dart';
 import '../../data/azure_catalog_remote_data_source.dart';
 import '../../data/azure_route_repository.dart';
 import '../../data/models/api_models.dart';
+import '../../data/static_demo/static_demo_route_repository.dart';
+import '../../data/static_demo/uttt_campus_data.dart';
 import '../../domain/models/custom_map_route.dart';
+import '../../domain/models/route_source.dart';
 import '../../domain/models/route_stop.dart';
 import '../../domain/models/transport_route.dart';
 import '../../domain/repositories/route_repository.dart';
@@ -51,6 +54,8 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
   late final RouteRepository _repository;
   late final JourneyHistoryService _historyService;
   late final LocationService _locationService;
+  final StaticDemoRouteRepository _staticDemoRepository =
+      const StaticDemoRouteRepository();
   final MapControllerService _mapController = MapControllerService();
 
   final TextEditingController _originController = TextEditingController();
@@ -132,20 +137,26 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
       final originId = _originParada?.id;
       final destinationId = _destinationParada?.id;
       final repository = _repository;
-      final List<TransportRoute> routes;
+      final List<TransportRoute> apiRoutes;
       if (originId != null &&
           destinationId != null &&
           repository is AzureRouteRepository) {
-        routes = await repository.searchAlternatives(
+        apiRoutes = await repository.searchAlternatives(
           paradaOrigenId: originId,
           paradaDestinoId: destinationId,
         );
       } else {
-        routes = await repository.getRoutes(
+        apiRoutes = await repository.getRoutes(
           query: query,
           mode: _selectedMode,
         );
       }
+
+      // Rutas UTTT: catálogo estático solo en memoria. Nunca se consultan ni
+      // se envían a la API. Se muestran primero cuando el origen detectado o
+      // escrito corresponde al campus.
+      final staticRoutes = _resolveStaticDemoAlternatives();
+      final routes = _mergeWithStaticDemo(staticRoutes, apiRoutes);
       if (!mounted) return;
 
       setState(() {
@@ -154,9 +165,9 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
         _isLoading = false;
       });
 
-      // Solo mostrar aviso demo si las rutas devueltas provienen del repositorio
-      // de demostración (isDemo == true). En la app principal esto no debe ocurrir.
-      if (routes.any((route) => route.isDemo)) {
+      // Solo mostrar aviso de respaldo cuando las rutas provienen del
+      // repositorio de demostración sin conexión (no de la demo estática).
+      if (routes.any((route) => route.source == RouteSource.offlineDemo)) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             behavior: SnackBarBehavior.floating,
@@ -190,14 +201,94 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
       }
     } catch (e) {
       if (!mounted) return;
+      final staticRoutes = _resolveStaticDemoAlternatives();
       setState(() {
         _isLoading = false;
-        _errorMessage =
-            'No pudimos cargar las rutas. Verifica tu conexión e inténtalo de nuevo.';
-        _routes = const [];
-        _selectedRoute = null;
+        if (staticRoutes.isNotEmpty) {
+          _errorMessage = null;
+          _routes = staticRoutes;
+          _selectedRoute = staticRoutes.first;
+        } else {
+          _errorMessage =
+              'No pudimos cargar las rutas. Verifica tu conexión e inténtalo de nuevo.';
+          _routes = const [];
+          _selectedRoute = null;
+        }
       });
+      if (staticRoutes.isNotEmpty && fitMap) {
+        _fitSelectedRoute();
+      }
     }
+  }
+
+  /// Resuelve alternativas estáticas UTTT según el origen/destino escrito o
+  /// la última ubicación GPS conocida. No hace peticiones de red.
+  List<TransportRoute> _resolveStaticDemoAlternatives() {
+    if (_selectedMode != null && _selectedMode != TransportMode.pedestrian) {
+      return const [];
+    }
+
+    final originText = _originController.text.trim();
+    final destinationText = _destinationController.text.trim();
+
+    CampusPoint? origin =
+        _staticDemoRepository.matchPointByName(originText)?.point;
+    // Texto genérico del campus: se asume la entrada principal publicada.
+    if (origin == null && _mentionsCampus(originText)) {
+      origin = _staticDemoRepository.matchPointByName('Entrada UTTT')?.point;
+    }
+    if (origin == null && _userLocation != null) {
+      final detected = _staticDemoRepository.matchPointByLocation(
+        _userLocation!,
+        radiusMeters: 120,
+      );
+      origin = detected?.point;
+    }
+    if (origin == null) return const [];
+
+    final destination = destinationText.isEmpty
+        ? null
+        : _staticDemoRepository.matchPointByName(destinationText)?.point;
+
+    // Si se escribió un destino que no pertenece al campus, no se ofrecen las
+    // rutas estáticas UTTT para no mezclar catálogos.
+    if (destinationText.isNotEmpty && destination == null) return const [];
+
+    final resolvedOrigin = origin;
+    final resolvedDestination = destination;
+    final matches = _staticDemoRepository.routes.where((route) {
+      if (route.originName != resolvedOrigin.name) return false;
+      if (resolvedDestination == null) return true;
+      return route.destinationName == resolvedDestination.name;
+    }).toList(growable: false);
+
+    return matches;
+  }
+
+  bool _mentionsCampus(String text) {
+    if (text.isEmpty) return false;
+    final normalized = text.toLowerCase();
+    return normalized.contains('uttt') ||
+        normalized.contains('campus') ||
+        normalized.contains('universidad tecnologica');
+  }
+
+  List<TransportRoute> _mergeWithStaticDemo(
+    List<TransportRoute> staticRoutes,
+    List<TransportRoute> apiRoutes,
+  ) {
+    if (staticRoutes.isEmpty) return apiRoutes;
+    final staticIds = staticRoutes.map((route) => route.id).toSet();
+    return [
+      ...staticRoutes,
+      ...apiRoutes.where((route) => !staticIds.contains(route.id)),
+    ];
+  }
+
+  List<TransportRoute> _staticDemoRoutesForOrigin(CampusPoint origin) {
+    return _staticDemoRepository.routes
+        .where((route) => route.originName == origin.name)
+        .toList(growable: false);
   }
 
   void _fitSelectedRoute({EdgeInsets? padding}) {
@@ -280,6 +371,43 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
 
     if (result.isGranted && result.position != null) {
       final position = result.position!;
+
+      // Detección automática del origen en el campus UTTT: si el GPS ubica al
+      // usuario dentro del radio de un punto publicado, se ofrecen las rutas
+      // peatonales estáticas (solo en memoria) sin consultar la API.
+      if (_mapDestination == null) {
+        final detected = _staticDemoRepository.matchPointByLocation(
+          position,
+          radiusMeters: 120,
+        );
+        if (detected != null) {
+          final staticRoutes = _staticDemoRoutesForOrigin(detected.point);
+          if (staticRoutes.isNotEmpty) {
+            setState(() {
+              _userLocation = position;
+              _originParada = null;
+              _originController.text = detected.point.name;
+              _routes = staticRoutes;
+              _selectedRoute = staticRoutes.first;
+              _errorMessage = null;
+              _isLoading = false;
+              _isSearchExpanded = false;
+            });
+            _fitSelectedRoute();
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                behavior: SnackBarBehavior.floating,
+                content: Text(
+                  'Origen detectado: ${detected.point.name}. '
+                  '${staticRoutes.length} rutas de demostración estática.',
+                ),
+              ),
+            );
+            return;
+          }
+        }
+      }
+
       setState(() {
         _userLocation = position;
         _originParada = null;
@@ -1435,11 +1563,18 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
             )
           else
             for (final route in _routes) ...[
-              RouteCard(
-                route: route,
-                isSelected: route.id == _selectedRoute?.id,
-                onSelect: () => _selectRoute(route),
-                onDetail: () => _openRouteDetail(route),
+              AnimatedOpacity(
+                duration: const Duration(milliseconds: 180),
+                opacity:
+                    route.id == _selectedRoute?.id || _selectedRoute == null
+                        ? 1.0
+                        : 0.55,
+                child: RouteCard(
+                  route: route,
+                  isSelected: route.id == _selectedRoute?.id,
+                  onSelect: () => _selectRoute(route),
+                  onDetail: () => _openRouteDetail(route),
+                ),
               ),
               const SizedBox(height: 10),
             ],

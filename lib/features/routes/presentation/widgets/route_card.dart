@@ -67,7 +67,14 @@ class RouteCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (route.isDemo) const DemoDataBadge(),
+                        if (route.isDemo)
+                          route.isStaticDemo
+                              ? const DemoDataBadge(
+                                  label: 'UTTT',
+                                  tooltip: 'Demostración estática local. No se '
+                                      'envía a la API ni a la base de datos.',
+                                )
+                              : const DemoDataBadge(),
                       ],
                     ),
                     const SizedBox(height: 2),
@@ -141,6 +148,16 @@ class RouteCard extends StatelessWidget {
                 _MetaChip(
                   icon: Icons.straighten_rounded,
                   label: '${route.distanceKm!.toStringAsFixed(1)} km',
+                ),
+              if (route.orderedStops.isNotEmpty)
+                _MetaChip(
+                  icon: Icons.place_outlined,
+                  label: '${route.orderedStops.length} paradas',
+                ),
+              if (route.isStaticDemo)
+                const _MetaChip(
+                  icon: Icons.science_outlined,
+                  label: 'Demo estática',
                 ),
               if (route.status != null)
                 _MetaChip(

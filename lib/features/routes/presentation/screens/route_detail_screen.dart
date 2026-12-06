@@ -284,22 +284,29 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                       '${stop.location.longitude.toStringAsFixed(5)}',
                 ),
                 const SizedBox(height: 16),
-                AppPrimaryButton(
-                  text: 'Calificar y contribuir',
-                  icon: Icons.star_outline_rounded,
-                  height: 48,
-                  onPressed: () {
-                    Navigator.of(sheetContext).pop();
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => RateContributeScreen(
-                          route: _route,
-                          initialStopName: stop.name,
+                if (_route.requiresRating)
+                  AppPrimaryButton(
+                    text: 'Calificar y contribuir',
+                    icon: Icons.star_outline_rounded,
+                    height: 48,
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => RateContributeScreen(
+                            route: _route,
+                            initialStopName: stop.name,
+                          ),
                         ),
-                      ),
-                    );
-                  },
-                ),
+                      );
+                    },
+                  )
+                else
+                  const _NoticeCard(
+                    icon: Icons.science_outlined,
+                    text: 'Ruta de demostración estática UTTT. No muestra ni '
+                        'envía calificaciones a la API.',
+                  ),
               ],
             ),
           ),
@@ -463,9 +470,14 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
         title: Text('Ruta ${route.code}'),
         actions: [
           if (route.isDemo)
-            const Padding(
-              padding: EdgeInsets.only(right: 12),
-              child: Center(child: DemoDataBadge()),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Center(
+                child: DemoDataBadge(
+                  label: route.isStaticDemo ? 'DEMO ESTÁTICA' : 'DATOS DEMO',
+                  tooltip: route.sourceLabel,
+                ),
+              ),
             ),
         ],
       ),
@@ -658,9 +670,16 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                       ],
                       if (route.isDemo) ...[
                         const SizedBox(height: 10),
-                        const _NoticeCard(
+                        _NoticeCard(
                           icon: Icons.science_outlined,
-                          text: MapConfig.demoNotice,
+                          text: route.isStaticDemo
+                              ? '${MapConfig.demoNotice} '
+                                  'Esta ruta pertenece al catálogo estático '
+                                  'UTTT y solo existe en memoria; no se '
+                                  'consulta ni se guarda en la base de datos. '
+                                  'El trazado une las paradas en línea recta '
+                                  'y no es una geometría peatonal verificada.'
+                              : MapConfig.demoNotice,
                         ),
                       ],
                       const SizedBox(height: 18),

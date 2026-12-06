@@ -13,9 +13,10 @@ alterar la API central ni la base de datos.
 
 La app ya ofrece rutas reales desde la API, la Vista DEMO independiente
 (`features/demo/`) y una pantalla de viaje en curso con ubicación opcional. Faltaba un
-catálogo local de tres alternativas peatonales UTTT y una máquina de estados de paradas
-con avisos. Este cambio agrega esa capa sin tocar contratos públicos, Azure, workflows
-ni el flujo de calificación de rutas reales.
+catálogo local de tres alternativas peatonales UTTT, una máquina de estados de paradas
+con avisos, notificaciones reales del sistema y seguimiento continuo. Este cambio agrega
+esa capa sin tocar contratos públicos, Azure, workflows ni el flujo de calificación de
+rutas reales.
 
 ## 3. Alcance
 
@@ -27,16 +28,18 @@ ni el flujo de calificación de rutas reales.
 - Detección de origen por GPS/nombre y selección de alternativas UTTT.
 - Seguimiento GPS general en `TripInProgressScreen`.
 - Estados: Pendiente, Próxima parada, Acercándose, En parada, Completada.
-- Notificaciones locales deduplicadas y botón "Finalizar viaje".
+- Notificaciones locales deduplicadas del sistema operativo.
+- Seguimiento continuo con servicio en primer plano en Android.
+- Botón "Finalizar viaje" que detiene todos los servicios.
 - Calificación solo para rutas reales (`requiresRating`).
 
 **No incluye:**
 
 - Persistencia o sincronización de rutas UTTT con la API/MongoDB.
-- Notificaciones del sistema en bandeja (`flutter_local_notifications` no está
-  instalado); se usan avisos locales dentro de la app.
-- Geometría peatonal verificada; el trazado une paradas en línea recta.
-- Rastreo en segundo plano.
+- Notificaciones en iOS (no existe proyecto `ios/` en el repositorio).
+- Geometría peatonal verificada; la auditoría cartográfica no encontró
+  andadores en OpenStreetMap y no se inventaron coordenadas intermedias.
+- Rastreo en segundo plano en iOS ni recuperación tras la muerte del proceso.
 
 ## 4. Requisitos funcionales
 
@@ -49,12 +52,19 @@ ni el flujo de calificación de rutas reales.
 7. "Finalizar viaje" detiene GPS, cancela avisos y limpia el estado.
 8. Las rutas UTTT no muestran ni envían calificación; las reales conservan su flujo.
 9. La Vista DEMO existente no se modifica ni comparte identificadores con `static_demo`.
+10. Los avisos de proximidad aparecen en la bandeja del sistema mediante
+    `flutter_local_notifications`, en un canal distinto de FCM.
+11. El seguimiento continúa al cambiar de aplicación o apagar la pantalla en
+    Android mediante un servicio en primer plano.
+12. Al iniciar y finalizar el viaje se cancelan los avisos de viajes previos.
 
 ## 5. Requisitos no funcionales
 
-1. Sin dependencias nuevas ni servicios de pago.
+1. Sin dependencias nuevas no justificadas; la única añadida es
+   `flutter_local_notifications`, solicitada explícitamente.
 2. Sin cambios en contratos, Azure, workflows ni secretos.
-3. Pruebas unitarias y de widget para catálogo, estados, avisos y detección de origen.
+3. Pruebas unitarias y de widget para catálogo, estados, avisos, permisos,
+   cancelación y detección de origen.
 4. Código consistente con la arquitectura feature-first existente.
 
 ## 6. Reglas de negocio
@@ -76,6 +86,12 @@ ni el flujo de calificación de rutas reales.
 - [x] Se detecta desvío sostenido sin modificar la ruta.
 - [x] "Finalizar viaje" cancela seguimiento y notificaciones.
 - [x] Rutas UTTT sin calificación; rutas reales con `Calificar ruta`.
+- [x] Las 3 alternativas se listan, se recorren y se seleccionan individualmente.
+- [x] Notificaciones de proximidad en la bandeja del sistema (canal propio,
+  permisos y deduplicación).
+- [x] Seguimiento continuo con servicio en primer plano en Android.
+- [x] Cancelación de notificaciones al iniciar y finalizar el viaje.
+- [x] Auditoría cartográfica documentada: sin geometría peatonal verificada.
 - [x] `flutter analyze` sin incidencias y `flutter test` en verde.
 - [x] `flutter build apk --debug` correcto.
 
@@ -83,11 +99,17 @@ ni el flujo de calificación de rutas reales.
 
 - Las distancias de referencia 338 m / 403 m / 514 m no fueron verificadas en campo.
   La app calcula la suma en línea recta entre paradas y la muestra como estimación.
-- El trazado es referencial (línea recta entre paradas), no una geometría peatonal
-  verificada.
-- Las notificaciones son locales dentro de la app (SnackBar) mientras la pantalla de
-  viaje está visible; no hay notificación de bandeja del sistema.
-- El seguimiento se detiene al cerrar la pantalla o finalizar el viaje.
+- El trazado es aproximado (línea recta entre paradas). La auditoría del
+  2026-12-06 no encontró vías `footway`/`path`/`pedestrian`/`steps` en
+  OpenStreetMap dentro del campus; no se inventaron puntos intermedios. Ver
+  `docs/geometria-uttt.md`.
+- Las notificaciones del sistema y el seguimiento en segundo plano se validaron
+  por compilación, manifiesto fusionado y pruebas con canal falso. No había
+  dispositivo Android ni emulador conectado, así que no se pudo verificar la
+  bandeja real ni la ejecución en segundo plano en hardware.
+- iOS no está implementado: el repositorio no contiene proyecto `ios/`.
+- Tras la muerte del proceso, el viaje no se reanuda automáticamente.
+- El seguimiento se detiene al finalizar el viaje.
 
 ## 9. Dependencias
 
@@ -95,6 +117,8 @@ ni el flujo de calificación de rutas reales.
 - `specs/07-consulta-de-rutas/spec.md`
 - `specs/11-mapa-de-consulta/spec.md`
 - `docs/contratos-integracion.md`
+- `docs/geometria-uttt.md`
+- `docs/seguimiento-gps-notificaciones.md`
 
 ## 10. Trazabilidad
 

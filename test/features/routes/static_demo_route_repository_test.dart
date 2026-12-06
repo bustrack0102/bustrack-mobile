@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:bustrack_mobile/core/map/models/geo_point.dart';
 import 'package:bustrack_mobile/features/routes/data/static_demo/static_demo_route_repository.dart';
 import 'package:bustrack_mobile/features/routes/data/static_demo/uttt_campus_data.dart';
@@ -108,5 +110,62 @@ void main() {
       expect(route.requiresRating, isFalse);
       expect(route.sourceLabel, contains('UTTT'));
     });
+
+    test('no declara geometría peatonal verificada', () {
+      for (final route in UtttCampus.routes) {
+        expect(
+          route.geometry,
+          isEmpty,
+          reason: 'No hay andadores verificados en OpenStreetMap.',
+        );
+        expect(route.hasRegisteredGeometry, isFalse);
+        expect(UtttCampus.geometryDisclaimer, contains('aproximado'));
+        expect(UtttCampus.geometrySource, contains('OpenStreetMap'));
+      }
+    });
+
+    test('distancias y duraciones son estimaciones coherentes', () {
+      for (final route in UtttCampus.routes) {
+        final stops = route.orderedStops;
+        var straightLineKm = 0.0;
+        for (var i = 1; i < stops.length; i++) {
+          straightLineKm += _haversineKm(
+            stops[i - 1].location,
+            stops[i].location,
+          );
+        }
+
+        expect(route.distanceKm, isNotNull);
+        expect(route.distanceKm!, greaterThan(0));
+        expect(route.distanceKm!, closeTo(straightLineKm, 0.02));
+        // Velocidad peatonal de referencia: 5 km/h.
+        final expectedMinutes = (route.distanceKm! / 5.0 * 60.0).ceil();
+        expect(route.estimatedDurationMinutes, expectedMinutes);
+      }
+    });
+
+    test('las rutas empiezan y terminan en las paradas declaradas', () {
+      for (final route in UtttCampus.routes) {
+        final points = route.polylinePoints;
+        expect(points.length, route.orderedStops.length);
+        expect(points.first.latitude, route.originPoint!.latitude);
+        expect(points.first.longitude, route.originPoint!.longitude);
+        expect(points.last.latitude, route.destinationPoint!.latitude);
+        expect(points.last.longitude, route.destinationPoint!.longitude);
+      }
+    });
   });
+}
+
+double _haversineKm(GeoPoint a, GeoPoint b) {
+  const earthRadiusKm = 6371.0088;
+  double toRadians(double degrees) => degrees * math.pi / 180.0;
+
+  final dLat = toRadians(b.latitude - a.latitude);
+  final dLon = toRadians(b.longitude - a.longitude);
+  final lat1 = toRadians(a.latitude);
+  final lat2 = toRadians(b.latitude);
+  final h = math.pow(math.sin(dLat / 2), 2) +
+      math.cos(lat1) * math.cos(lat2) * math.pow(math.sin(dLon / 2), 2);
+  return 2 * earthRadiusKm * math.asin(math.sqrt(h));
 }

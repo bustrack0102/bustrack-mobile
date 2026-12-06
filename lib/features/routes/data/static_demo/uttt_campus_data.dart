@@ -112,9 +112,17 @@ class UtttCampus {
   };
 
   /// Limitación explícita de la geometría.
+  ///
+  /// Auditoría del 2026-12-06 (OpenStreetMap + API principal): el campus no
+  /// tiene vías `footway`/`path`/`pedestrian`/`steps` mapeadas, por lo que no
+  /// existe una geometría peatonal verificada. Ver `docs/geometria-uttt.md`.
+  static const String geometrySource =
+      'OpenStreetMap, consulta 2026-12-06: sin andadores peatonales mapeados.';
+
   static const String geometryDisclaimer =
-      'Trazado referencial: une las paradas en línea recta. No es una '
-      'geometría peatonal verificada ni evita edificios u obstáculos.';
+      'Trazado aproximado: une las paradas en línea recta. No hay geometría '
+      'peatonal verificada disponible (OpenStreetMap no tiene andadores del '
+      'campus) y no se inventaron puntos intermedios.';
 
   /// Rutas peatonales estáticas de demostración.
   ///

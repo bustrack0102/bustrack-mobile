@@ -677,8 +677,10 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                                   'Esta ruta pertenece al catálogo estático '
                                   'UTTT y solo existe en memoria; no se '
                                   'consulta ni se guarda en la base de datos. '
-                                  'El trazado une las paradas en línea recta '
-                                  'y no es una geometría peatonal verificada.'
+                                  'El trazado es aproximado (une las paradas en '
+                                  'línea recta) porque OpenStreetMap no tiene '
+                                  'andadores peatonales del campus; no se '
+                                  'inventaron puntos intermedios.'
                               : MapConfig.demoNotice,
                         ),
                       ],

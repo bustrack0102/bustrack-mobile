@@ -722,7 +722,7 @@ Debe declarar de forma concordante con la app:
 - No habilitar `android:debuggable` en release.
 - No persistir PII más allá de lo mínimo necesario.
 - No capturar sensores sin consentimiento.
-- No solicitar ubicación en segundo plano.
+- No solicitar el permiso de ubicación en segundo plano (`ACCESS_BACKGROUND_LOCATION`); el viaje usa un servicio en primer plano iniciado desde la pantalla visible.
 
 ### 9.5 Checklist de Pull Request
 

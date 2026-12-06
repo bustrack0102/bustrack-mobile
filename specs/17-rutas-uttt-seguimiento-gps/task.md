@@ -94,3 +94,56 @@ destino, no duplicados, progreso monotónico, desvío y precisión.
 
 **Terminado cuando:** no quedan fallos de análisis ni pruebas y la memoria refleja el
 cambio.
+
+### [x] T07. Notificaciones reales del sistema
+
+- Añadir `flutter_local_notifications: 19.5.0` con canal propio.
+- Solicitar permiso de notificaciones al aceptar el consentimiento.
+- Publicar los cuatro avisos requeridos con deduplicación.
+- Cancelar avisos al iniciar y finalizar el viaje.
+
+**Archivos:** `lib/features/notifications/data/system_trip_notification_service.dart`,
+`lib/features/trip/presentation/screens/trip_in_progress_screen.dart`,
+`android/app/build.gradle.kts`, `android/app/src/main/AndroidManifest.xml`,
+`pubspec.yaml`
+
+**Evidencia:** `system_trip_notification_service_test.dart` y
+`trip_notifications_flow_test.dart`; APK debug compilado con desugaring.
+
+**Terminado cuando:** los avisos se publican en el canal del sistema, no se duplican y
+se cancelan al finalizar.
+
+### [x] T08. Seguimiento continuo en Android
+
+- Contrato `ContinuousLocationService` separado de `LocationService`.
+- Flujo con servicio en primer plano y notificación persistente.
+- Respaldo por sondeo cada 15 s para implementaciones sin flujo.
+- Cancelación del flujo al llegar al destino o finalizar.
+
+**Archivos:** `lib/core/map/location_service.dart`,
+`lib/features/trip/presentation/screens/trip_in_progress_screen.dart`,
+`android/app/src/main/AndroidManifest.xml`
+
+**Evidencia:** manifiesto fusionado con `FOREGROUND_SERVICE_LOCATION` y
+`GeolocatorLocationService` con `foregroundServiceType="location"`; APK debug.
+No había dispositivo Android para probar la ejecución real en segundo plano.
+
+**Terminado cuando:** el código usa el flujo continuo cuando está disponible y el
+manifiesto compila con el servicio declarado.
+
+### [x] T09. Auditoría de geometría peatonal
+
+- Consultar OpenStreetMap para el área del campus.
+- Verificar si existen andadores peatonales.
+- Documentar la ausencia de datos y no inventar coordenadas.
+
+**Archivos:** `docs/geometria-uttt.md`,
+`lib/features/routes/data/static_demo/uttt_campus_data.dart`
+
+**Evidencia:** consulta del 2026-12-06 a `api.openstreetmap.org/api/0.6/map` con
+bbox `-99.3470,20.0070,-99.3420,20.0115`: 129 nodos, 36 vías, **0 vías
+`footway`/`path`/`pedestrian`/`steps`**. Las rutas mantienen `geometry` vacío y
+`hasRegisteredGeometry == false`.
+
+**Terminado cuando:** la limitación queda documentada con la consulta exacta y la app
+no presenta el trazado como verificado.

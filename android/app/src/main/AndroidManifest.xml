@@ -1,11 +1,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Ubicación en primer plano, solo cuando el usuario activa una función que la usa.
-         No se solicita ubicación en segundo plano. -->
+         El seguimiento del viaje usa un servicio en primer plano (tipo
+         "location"), que es la vía admitida por Android para seguir recibiendo
+         ubicación con la app en segundo plano. No se solicita el permiso de
+         ubicación "todo el tiempo" (ACCESS_BACKGROUND_LOCATION). -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Notificaciones Push (Android 13+). El permiso se solicita en runtime
-         mediante FirebaseMessaging.requestPermission. -->
+         mediante FirebaseMessaging.requestPermission. También lo usa el canal
+         local de avisos de viaje (flutter_local_notifications). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application

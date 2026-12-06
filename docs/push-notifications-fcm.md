@@ -67,7 +67,7 @@ No se modificaron secretos ni la configuración de Azure en este cambio.
 | Primer plano | `FirebaseMessaging.onMessage` emite el mensaje y `MainShellScreen` lo muestra como aviso dentro de la app. |
 | Segundo plano | Android muestra la notificación del bloque `notification`. |
 | App cerrada | Android muestra la notificación; al abrirla, `getInitialMessage`/`onMessageOpenedApp` entrega el mensaje y la app muestra el detalle. |
-| Data-only en segundo plano | `_firebaseBackgroundHandler` es un no-op explícito; no se muestra notificación local porque no se añadió `flutter_local_notifications`. Limitación documentada. |
+| Data-only en segundo plano | `_firebaseBackgroundHandler` es un no-op explícito. Las notificaciones locales del plugin se usan solo para avisos de viaje, no para mensajes data-only de FCM. Limitación documentada. |
 
 ## 6. Alertas de proximidad
 
@@ -81,8 +81,10 @@ reales de las paradas de la ruta:
 - Si la ruta trae `nextArrivalMinutes`, lo etiqueta como **programado**, nunca
   como tiempo real.
 - No asume GPS en las unidades del transporte.
-- Solo se evalúa mientras la pantalla de viaje está visible (consulta cada 30 s);
-  no hay ubicación en segundo plano.
+- Solo se evalúa mientras la pantalla de viaje está visible (consulta cada 30 s).
+  El viaje en curso usa además un flujo continuo con servicio en primer plano
+  para seguir con la app en segundo plano; ver
+  `docs/seguimiento-gps-notificaciones.md`.
 
 ## 7. Validación pendiente (bloqueante para cerrar la fase)
 

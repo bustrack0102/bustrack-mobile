@@ -18,6 +18,7 @@ import '../../../feedback/presentation/screens/rate_contribute_screen.dart';
 import '../../../history/domain/journey_history_service.dart';
 import '../../../history/domain/models/journey_record.dart';
 import '../../../notifications/data/local_trip_notification_service.dart';
+import '../../../notifications/data/system_trip_notification_service.dart';
 import '../../../routes/domain/models/route_stop.dart';
 import '../../../routes/domain/models/transport_route.dart';
 import '../../../sensors/presentation/widgets/sensor_status_card.dart';
@@ -32,11 +33,15 @@ class TripInProgressScreen extends StatefulWidget {
   final JourneyHistoryService? historyService;
   final LocationService? locationService;
 
+  /// Inyectable en pruebas. Por defecto usa el canal del sistema.
+  final SystemTripNotificationService? systemNotificationService;
+
   const TripInProgressScreen({
     super.key,
     required this.route,
     this.historyService,
     this.locationService,
+    this.systemNotificationService,
   });
 
   @override
@@ -50,6 +55,7 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
 
   late final JourneyHistoryService _historyService;
   late final LocationService _locationService;
+  late final SystemTripNotificationService _systemNotifications;
   late final TripNavigationService _navigation;
   late JourneyRecord _journey;
 
@@ -59,7 +65,10 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
   bool _isRequestingLocation = false;
   bool _trackingConsentGiven = false;
   bool _offRouteNotified = false;
+  bool? _systemNotificationPermission;
+  bool _continuousTracking = false;
   Timer? _trackingTimer;
+  StreamSubscription<UserLocationResult>? _positionSubscription;
   TripNavigationUpdate? _navigationUpdate;
 
   List<RouteStop> get _stops => widget.route.orderedStops;
@@ -72,6 +81,9 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
     _historyService = widget.historyService ?? JourneyHistoryService.instance;
     _locationService =
         widget.locationService ?? const GeolocatorLocationService();
+    _systemNotifications =
+        widget.systemNotificationService ?? SystemTripNotificationService();
+    _systemNotificationPermission = _systemNotifications.permissionGranted;
     _navigation = TripNavigationService(
       stops: _stops,
       routePoints: widget.route.polylinePoints,
@@ -84,11 +96,16 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
       destination: widget.route.destinationName,
       isDemo: widget.route.isDemo,
     );
+    // Prepara el canal y descarta avisos de un viaje anterior. No solicita
+    // permisos hasta que el usuario acepta el seguimiento.
+    unawaited(_systemNotifications.startTrip());
   }
 
   @override
   void dispose() {
     _trackingTimer?.cancel();
+    _positionSubscription?.cancel();
+    unawaited(_systemNotifications.endTrip());
     _mapController.dispose();
     super.dispose();
   }
@@ -211,14 +228,16 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'El seguimiento usa la ubicación de tu teléfono solo mientras '
-                'esta pantalla está abierta.',
+                'El seguimiento usa la ubicación de tu teléfono mientras el '
+                'viaje está activo. Puedes cambiar de aplicación o apagar la '
+                'pantalla y el recorrido seguirá actualizándose.',
                 style: AppTypography.bodySmall,
               ),
               SizedBox(height: 10),
               Text(
                 '• Calcula tu avance y las paradas próximas.\n'
-                '• Muestra notificaciones locales en el dispositivo.\n'
+                '• Muestra notificaciones de proximidad en la bandeja del '
+                'sistema.\n'
                 '• No envía tu ubicación a la API ni a la base de datos.\n'
                 '• Puedes detenerlo con "Finalizar viaje".',
                 style: AppTypography.bodySmall,
@@ -239,8 +258,14 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
       },
     );
 
-    if (accepted == true) _trackingConsentGiven = true;
-    return accepted == true;
+    if (accepted != true) return false;
+
+    _trackingConsentGiven = true;
+    final notificationsGranted = await _systemNotifications.requestPermission();
+    if (mounted) {
+      setState(() => _systemNotificationPermission = notificationsGranted);
+    }
+    return true;
   }
 
   Future<void> _requestLocation({bool startTracking = true}) async {
@@ -259,7 +284,7 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
 
     if (result.isGranted && result.position != null) {
       _applyLocation(result.position!, result.accuracyMeters);
-      if (startTracking) _startTracking();
+      if (startTracking && !_navigation.hasArrived) _startTracking();
     } else {
       setState(() => _locationMessage = result.message);
     }
@@ -278,8 +303,7 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
     });
     _publishAnnouncements(update);
     if (update.hasArrived) {
-      _trackingTimer?.cancel();
-      _trackingTimer = null;
+      _stopTracking();
     }
   }
 
@@ -287,6 +311,7 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
     for (final announcement in update.announcements) {
       if (!_notifications.publish(announcement)) continue;
       _showLocalNotification(announcement);
+      unawaited(_publishSystemNotification(announcement));
     }
 
     if (update.isOffRoute && !_offRouteNotified) {
@@ -301,6 +326,15 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
       );
     } else if (!update.isOffRoute) {
       _offRouteNotified = false;
+    }
+  }
+
+  /// Publica el aviso en la bandeja del sistema sin bloquear la UI.
+  Future<void> _publishSystemNotification(TripAnnouncement announcement) async {
+    try {
+      await _systemNotifications.publish(announcement);
+    } catch (_) {
+      // Si el sistema rechaza la notificación, el SnackBar sigue informando.
     }
   }
 
@@ -334,20 +368,60 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
 
   /// Inicia la vigilancia de proximidad basada en la ubicación del teléfono.
   ///
-  /// Se consulta cada 15 s solo mientras esta pantalla está visible. No hay
-  /// ubicación en segundo plano ni se asume GPS de la unidad de transporte.
+  /// Si la plataforma soporta seguimiento continuo se usa un flujo con
+  /// servicio en primer plano (Android). En caso contrario se conserva el
+  /// sondeo cada 15 s como respaldo.
   void _startTracking() {
     _trackingTimer?.cancel();
+    _trackingTimer = null;
+
+    final service = _locationService;
+    if (service is ContinuousLocationService) {
+      final continuous = service as ContinuousLocationService;
+      _positionSubscription?.cancel();
+      _continuousTracking = true;
+      _positionSubscription = continuous.watchPosition().listen(
+        (result) {
+          if (!mounted) return;
+          if (result.isGranted && result.position != null) {
+            _applyLocation(result.position!, result.accuracyMeters);
+            if (_navigation.hasArrived) _stopTracking();
+          } else if (result.status == LocationAccessStatus.denied ||
+              result.status == LocationAccessStatus.deniedForever) {
+            setState(() => _locationMessage = result.message);
+            _stopTracking();
+          }
+        },
+        onError: (_) {
+          if (mounted) {
+            setState(
+              () => _locationMessage =
+                  'El seguimiento continuo se interrumpió. Puedes actualizar '
+                      'la ubicación manualmente.',
+            );
+          }
+        },
+        cancelOnError: false,
+      );
+      return;
+    }
+
+    _continuousTracking = false;
     _trackingTimer = Timer.periodic(const Duration(seconds: 15), (_) async {
       if (!mounted) return;
       final result = await _locationService.requestCurrentPosition();
       if (!mounted || !result.isGranted || result.position == null) return;
       _applyLocation(result.position!, result.accuracyMeters);
-      if (_navigation.hasArrived) {
-        _trackingTimer?.cancel();
-        _trackingTimer = null;
-      }
+      if (_navigation.hasArrived) _stopTracking();
     });
+  }
+
+  void _stopTracking() {
+    _trackingTimer?.cancel();
+    _trackingTimer = null;
+    _positionSubscription?.cancel();
+    _positionSubscription = null;
+    _continuousTracking = false;
   }
 
   Future<void> _finishTrip() async {
@@ -366,10 +440,11 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
     if (confirmed != true || !mounted) return;
 
     _historyService.completeJourney(_journey.id);
-    _trackingTimer?.cancel();
-    _trackingTimer = null;
+    _stopTracking();
     _notifications.reset();
     _navigation.reset();
+    await _systemNotifications.endTrip();
+    if (!mounted) return;
     setState(() {
       _navigationUpdate = null;
       _offRouteNotified = false;
@@ -583,9 +658,9 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
                     if (widget.route.isStaticDemo) ...[
                       const SizedBox(height: 6),
                       Text(
-                        '${widget.route.sourceLabel}. El trazado une las '
-                        'paradas en línea recta y no es una geometría '
-                        'peatonal verificada.',
+                        '${widget.route.sourceLabel}. El trazado es aproximado: '
+                        'une las paradas en línea recta porque no hay geometría '
+                        'peatonal verificada disponible.',
                         style: AppTypography.bodySmall.copyWith(fontSize: 10),
                       ),
                     ],
@@ -598,9 +673,8 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
                               ? 'Seguimiento no activado. La ruta puede '
                                   'consultarse sin ubicación.'
                               : _accuracyMeters == null
-                                  ? 'Seguimiento activo solo en este viaje.'
-                                  : 'Seguimiento activo solo en este viaje '
-                                      '(precisión ±'
+                                  ? _trackingMessage()
+                                  : '${_trackingMessage()} (precisión ±'
                                       '${_accuracyMeters!.round()} m).'),
                       action: _userLocation == null
                           ? TextButton(
@@ -626,6 +700,21 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
                               ),
                             ),
                     ),
+                    if (_trackingConsentGiven) ...[
+                      const SizedBox(height: 10),
+                      _TripInfoTile(
+                        icon: Icons.notifications_active_outlined,
+                        title: 'Notificaciones del sistema',
+                        detail: _systemNotificationPermission == null
+                            ? 'Solicitando permiso de notificaciones…'
+                            : _systemNotificationPermission!
+                                ? 'Los avisos de proximidad se muestran en la '
+                                    'bandeja del sistema, además del aviso '
+                                    'dentro de la app.'
+                                : 'Permiso de notificaciones no concedido: los '
+                                    'avisos se muestran solo dentro de la app.',
+                      ),
+                    ],
                     if (update != null) ...[
                       const SizedBox(height: 10),
                       _TripInfoTile(
@@ -729,6 +818,14 @@ class _TripInProgressScreenState extends State<TripInProgressScreen> {
         ],
       ),
     );
+  }
+
+  String _trackingMessage() {
+    if (_continuousTracking) {
+      return 'Seguimiento activo, incluso con la app en segundo plano, '
+          'mientras el viaje esté en curso.';
+    }
+    return 'Seguimiento activo mientras el viaje esté en curso.';
   }
 
   String _distanceLabel(RouteStop? nextStop) {

@@ -81,3 +81,33 @@ stateDiagram-v2
   Acercandose --> Proxima: se aleja (histéresis)
   Completada --> [*]
 ```
+
+## 5. Notificaciones y servicio en primer plano
+
+```mermaid
+sequenceDiagram
+  participant U as Usuario
+  participant T as TripInProgressScreen
+  participant G as Geolocator (FGS)
+  participant N as TripNavigationService
+  participant S as SystemTripNotificationService
+  participant O as Bandeja del sistema
+
+  U->>T: Activar seguimiento
+  T->>U: Consentimiento GPS + notificaciones
+  U-->>T: Permitir
+  T->>S: requestPermission()
+  T->>G: watchPosition() con servicio en primer plano
+  loop Cada lectura o cambio de 10 m
+    G-->>T: posición + precisión
+    T->>N: update(location, accuracy)
+    N-->>T: estados, progreso, avisos
+    T->>S: publish(aviso)
+    S->>O: notificación (canal bustrack_trip_proximity)
+    T-->>U: SnackBar complementario
+  end
+  U->>T: Finalizar viaje
+  T->>G: cancelar suscripción (detiene FGS)
+  T->>S: endTrip() → cancelAll()
+  S->>O: avisos cancelados
+```

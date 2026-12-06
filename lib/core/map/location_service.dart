@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
 import 'models/geo_point.dart';
@@ -74,11 +77,30 @@ abstract class LocationService {
   Future<UserLocationResult> requestCurrentPosition();
 }
 
+/// Contrato opcional para el seguimiento continuo de la ubicación.
+///
+/// Se mantiene separado de [LocationService] para no obligar a las
+/// implementaciones existentes (y a las pruebas) a soportar un flujo continuo.
+abstract class ContinuousLocationService {
+  /// Emite lecturas mientras el viaje está activo.
+  ///
+  /// En Android el flujo se apoya en un servicio en primer plano con
+  /// notificación persistente, lo que permite seguir recibiendo ubicación
+  /// cuando el usuario cambia de aplicación o apaga la pantalla.
+  Stream<UserLocationResult> watchPosition();
+
+  /// Permite al sistema indicar que la ubicación en segundo plano no está
+  /// autorizada. Devuelve `true` cuando el flujo continuo puede usarse.
+  Future<bool> canTrackContinuously();
+}
+
 /// Implementación con `geolocator`.
 ///
 /// La ubicación solo se solicita cuando el usuario activa una función que la
-/// necesita. No se usa ubicación en segundo plano ni se persiste.
-class GeolocatorLocationService implements LocationService {
+/// necesita. El seguimiento del viaje usa un flujo continuo con servicio en
+/// primer plano; no se persiste la ubicación.
+class GeolocatorLocationService
+    implements LocationService, ContinuousLocationService {
   const GeolocatorLocationService();
 
   @override
@@ -114,6 +136,78 @@ class GeolocatorLocationService implements LocationService {
       );
     } catch (_) {
       return UserLocationResult.error();
+    }
+  }
+
+  @override
+  Future<bool> canTrackContinuously() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return false;
+      final permission = await Geolocator.checkPermission();
+      return permission == LocationPermission.always ||
+          permission == LocationPermission.whileInUse;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Stream<UserLocationResult> watchPosition() async* {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        yield UserLocationResult.serviceDisabled();
+        return;
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied) {
+        yield UserLocationResult.denied();
+        return;
+      }
+      if (permission == LocationPermission.deniedForever) {
+        yield UserLocationResult.deniedForever();
+        return;
+      }
+
+      // El servicio en primer plano mantiene las lecturas con la aplicación en
+      // segundo plano. Se inicia desde la pantalla visible del viaje, que es la
+      // vía admitida por Android sin solicitar ubicación "todo el tiempo".
+      final settings = defaultTargetPlatform == TargetPlatform.android
+          ? AndroidSettings(
+              accuracy: LocationAccuracy.high,
+              distanceFilter: 10,
+              intervalDuration: const Duration(seconds: 15),
+              foregroundNotificationConfig: const ForegroundNotificationConfig(
+                notificationTitle: 'BusTrack · viaje en curso',
+                notificationText:
+                    'Seguimiento de tu recorrido y de las paradas cercanas.',
+                notificationChannelName: 'Seguimiento de viaje',
+                notificationIcon: AndroidResource(
+                  name: 'ic_launcher',
+                  defType: 'mipmap',
+                ),
+                enableWakeLock: true,
+                setOngoing: true,
+              ),
+            )
+          : const LocationSettings(
+              accuracy: LocationAccuracy.high,
+              distanceFilter: 10,
+            );
+
+      await for (final position in Geolocator.getPositionStream(
+        locationSettings: settings,
+      )) {
+        yield UserLocationResult.granted(
+          GeoPoint(position.latitude, position.longitude),
+          accuracyMeters: position.accuracy.isFinite ? position.accuracy : null,
+        );
+      }
+    } catch (_) {
+      yield UserLocationResult.error();
     }
   }
 }

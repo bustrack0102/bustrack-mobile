@@ -5,6 +5,7 @@ import 'package:bustrack_mobile/features/routes/domain/models/route_stop.dart';
 import 'package:bustrack_mobile/features/routes/domain/models/transport_route.dart';
 import 'package:bustrack_mobile/features/routes/domain/repositories/route_repository.dart';
 import 'package:bustrack_mobile/features/routes/presentation/screens/explore_routes_screen.dart';
+import 'package:bustrack_mobile/features/routes/presentation/widgets/route_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -67,8 +68,32 @@ void main() {
       findsOneWidget,
     );
 
-    // Las otras dos alternativas existen en el catálogo estático y se
-    // verifican en la prueba unitaria del repositorio.
+    // Las tres alternativas se pueden recorrer y seleccionar individualmente.
+    final scrollable = find.byType(Scrollable).last;
+    for (final name in [
+      'Entrada - Vinculación - Biblioteca - Multimedios',
+      'Entrada - Servicio Médico - Idiomas - Multimedios',
+      'Entrada - Servicio Médico - Química - Idiomas - Multimedios',
+    ]) {
+      await tester.scrollUntilVisible(
+        find.text(name),
+        250,
+        scrollable: scrollable,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(name), findsOneWidget);
+
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+
+      final card = tester.widget<RouteCard>(
+        find.ancestor(
+          of: find.text(name),
+          matching: find.byType(RouteCard),
+        ),
+      );
+      expect(card.isSelected, isTrue, reason: 'Debe seleccionarse $name');
+    }
   });
 
   test('las rutas UTTT estáticas no requieren calificación', () {

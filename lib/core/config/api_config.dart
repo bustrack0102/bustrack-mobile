@@ -47,6 +47,17 @@ class ApiConfig {
   /// Tiempo de espera para recepción de datos (en segundos)
   static const int receiveTimeoutSeconds = 15;
 
+  /// Verifica que la URL base use HTTPS en entornos remotos (OWASP Mobile M5).
+  static bool isSecureBaseUrl(String url) {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null || !uri.hasScheme) return false;
+    if (uri.scheme == 'https') return true;
+    return uri.scheme == 'http' &&
+        (uri.host == 'localhost' ||
+            uri.host == '127.0.0.1' ||
+            uri.host == '10.0.2.2');
+  }
+
   // --- Módulo 1: Autenticación y Usuarios ---
   static const String login = '/api/v1/auth/login';
   static const String registro = '/api/v1/auth/registro';

@@ -19,13 +19,19 @@ class ApiClient {
   ApiClient.forTesting(Dio dio) : _dio = dio;
 
   static Dio _buildDio() {
+    final baseUrl = ApiConfig.baseUrl;
+    if (!ApiConfig.isSecureBaseUrl(baseUrl)) {
+      throw StateError(
+          'URL base insegura: se requiere HTTPS para entornos remotos.');
+    }
     final dio = Dio(
       BaseOptions(
-        baseUrl: ApiConfig.baseUrl,
+        baseUrl: baseUrl,
         connectTimeout:
             const Duration(seconds: ApiConfig.connectTimeoutSeconds),
         receiveTimeout:
             const Duration(seconds: ApiConfig.receiveTimeoutSeconds),
+        sendTimeout: const Duration(seconds: ApiConfig.connectTimeoutSeconds),
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
